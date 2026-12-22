@@ -10,7 +10,13 @@ struct CornerButton: View {
 
     var body: some View {
         if let tint {
-            button.buttonStyle(.glassProminent).tint(tint)
+            button
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.circle)
+                .tint(tint)
+                // The system's own corner buttons don't grow with the text.
+                .dynamicTypeSize(.large)
         } else {
             button
         }

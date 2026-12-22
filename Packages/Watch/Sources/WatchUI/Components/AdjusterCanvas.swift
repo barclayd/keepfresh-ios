@@ -5,6 +5,9 @@ struct AdjusterCanvas<Title: View, Number: View, Caption: View, Buttons: View>: 
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
+    /// What VoiceOver says for the number, which it can turn up and down too.
+    let spokenLabel: LocalizedStringKey
+    let spokenValue: String
     @ViewBuilder var title: Title
     @ViewBuilder var number: Number
     @ViewBuilder var caption: Caption
@@ -31,6 +34,17 @@ struct AdjusterCanvas<Title: View, Number: View, Caption: View, Buttons: View>: 
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity)
+                        .accessibilityRepresentation {
+                            Text(spokenLabel)
+                                .accessibilityValue(Text(verbatim: spokenValue))
+                                .accessibilityAdjustableAction { direction in
+                                    switch direction {
+                                    case .increment: change(by: step)
+                                    case .decrement: change(by: -step)
+                                    @unknown default: break
+                                    }
+                                }
+                        }
                     button("plus", by: step)
                 }
                 .padding(.horizontal, 15 * unit)
@@ -41,11 +55,9 @@ struct AdjusterCanvas<Title: View, Number: View, Caption: View, Buttons: View>: 
                     .foregroundStyle(Color.watchSecondary)
                     .lineLimit(1)
 
-                HStack(spacing: 9 * unit) { buttons }
-                    .padding(.horizontal, 20 * unit)
+                ButtonRow(unit: unit) { buttons }
             }
             .padding(.top, 50 * unit)
-            .padding(.bottom, 14.5 * unit)
         }
         .ignoresSafeArea()
         .focusable()
@@ -64,14 +76,6 @@ struct AdjusterCanvas<Title: View, Number: View, Caption: View, Buttons: View>: 
             return new > old ? .increase : .decrease
         }
         .onAppear { isFocused = true }
-        .accessibilityElement(children: .contain)
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: change(by: step)
-            case .decrement: change(by: -step)
-            @unknown default: break
-            }
-        }
     }
 
     private func rounded(_ value: Double) -> Double {

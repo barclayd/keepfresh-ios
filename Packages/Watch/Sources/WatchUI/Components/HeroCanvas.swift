@@ -49,12 +49,10 @@ struct HeroCanvas<Picture: View, Side: View, Buttons: View>: View {
 
                 Spacer(minLength: 2).layoutPriority(-1)
 
-                HStack(spacing: 9 * unit) { buttons }
-                    .padding(.horizontal, 20 * unit)
+                ButtonRow(unit: unit) { buttons }
                     .opacity(isLuminanceReduced ? 0 : 1)
             }
             .padding(.top, 52 * unit)
-            .padding(.bottom, 14.5 * unit)
         }
         .ignoresSafeArea()
         .dynamicTypeSize(...DynamicTypeSize.xLarge)

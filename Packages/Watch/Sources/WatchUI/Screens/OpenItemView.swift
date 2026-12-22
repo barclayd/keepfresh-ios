@@ -44,7 +44,9 @@ struct OpenItemView: View {
                         .minimumScaleFactor(0.6)
                     HStack(spacing: 4) {
                         if shorter != nil {
-                            Image(systemName: "sparkle").foregroundStyle(Color.watchSparkle)
+                            Image(systemName: "sparkle")
+                                .foregroundStyle(Color.watchSparkle)
+                                .accessibilityHidden(true)
                         }
                         Text(shorter == nil ? "Date stays the same" : "\(date.time(.until).plainLabel) once open")
                     }
@@ -56,7 +58,7 @@ struct OpenItemView: View {
                 .frame(maxHeight: .infinity)
                 .padding(.horizontal, 20 * unit)
 
-                HStack(spacing: 9 * unit) {
+                ButtonRow(unit: unit) {
                     if let shorter {
                         Button("Keep") { open(expiryDate: nil) }
                             .buttonStyle(.pill)
@@ -69,10 +71,8 @@ struct OpenItemView: View {
                             .handGestureShortcut(.primaryAction)
                     }
                 }
-                .padding(.horizontal, 20 * unit)
             }
             .padding(.top, 54 * unit)
-            .padding(.bottom, 14.5 * unit)
         }
         .ignoresSafeArea()
         .overlay { EdgeRing(progress: 1, color: color.opacity(0.6)) }
