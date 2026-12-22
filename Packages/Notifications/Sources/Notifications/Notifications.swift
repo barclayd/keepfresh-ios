@@ -10,13 +10,11 @@ extension UNNotificationResponse: @retroactive @unchecked Sendable {}
 extension UNUserNotificationCenter: @retroactive @unchecked Sendable {}
 
 public enum NotificationActions {
-    static let markOpen = "MARK_AS_OPEN"
-    static let markDone = "MARK_AS_DONE"
-    static let moveToPantry = "MOVE_TO_PANTRY"
-    static let moveToFridge = "MOVE_TO_FRIDGE"
-    static let moveToFreezer = "MOVE_TO_FREEZER"
-
-    static let categoryPrefix = "FOOD_EXPIRING_"
+    static let markOpen = ExpiryNotification.Action.open.identifier
+    static let markDone = ExpiryNotification.Action.finish.identifier
+    static let moveToPantry = ExpiryNotification.Action.move(.pantry).identifier
+    static let moveToFridge = ExpiryNotification.Action.move(.fridge).identifier
+    static let moveToFreezer = ExpiryNotification.Action.move(.freezer).identifier
 
     static let inventoryItemExpiring = "INVENTORY_ITEM_EXPIRING"
 
@@ -86,11 +84,8 @@ public enum NotificationActions {
             actions.append(moveAction)
         }
 
-        let categorySuffix = "\(status.rawValue)_\(suggestions.joined(separator: "_"))"
-        let categoryId = "\(NotificationActions.categoryPrefix)\(categorySuffix)"
-
         return UNNotificationCategory(
-            identifier: categoryId,
+            identifier: ExpiryNotification.category(status: status, suggestions: suggestions),
             actions: actions,
             intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: nil, categorySummaryFormat: "%u items expiring")
     }
