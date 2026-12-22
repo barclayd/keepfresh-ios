@@ -38,7 +38,7 @@ public struct KeepFreshWatchView: View {
         .onOpenURL { navigator.open($0) }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
-            store.reload()
+            store.collectTicks()
             Task { await store.refresh() }
         }
     }

@@ -16,10 +16,7 @@ struct PutInBasketIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        let file = KitchenFile.shared()
-        var kitchen = file.load()
-        kitchen.setInBasket(true, id: itemID)
-        file.save(kitchen)
+        KitchenFile.shared().addTick(id: itemID)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

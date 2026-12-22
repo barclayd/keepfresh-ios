@@ -53,7 +53,7 @@ extension ShoppingItem {
     }
 }
 
-/// Stands in for the server, with a switch for losing the connection.
+/// Stands in for the server, with a switch for losing the connection and a way to break single requests.
 final class FakeServer: KitchenAPI {
     enum Connection {
         case working
@@ -64,10 +64,24 @@ final class FakeServer: KitchenAPI {
         case refuses
     }
 
+    enum Call {
+        case inventory, list, updateInventory, add, complete, delete, session
+    }
+
+    enum Problem {
+        case refuses
+        case breaks
+        /// The server does the work, then answers with an error.
+        case breaksAfterwards
+        /// The server does the work, but its reply makes no sense.
+        case garbles
+    }
+
     struct State {
         var inventory: [InventoryItem] = []
         var shopping: [ShoppingItem] = []
         var connection = Connection.working
+        var problems: [Call: Problem] = [:]
         var updates: [(id: Int, request: UpdateInventoryItemRequest)] = []
         var sessions: [[Int]] = []
         var nextID = 100
@@ -84,10 +98,10 @@ final class FakeServer: KitchenAPI {
         set { state.withLock { $0[keyPath: path] = newValue } }
     }
 
-    private func answer<Value: Sendable>(_ work: @Sendable (inout State) -> Value) throws -> Value {
+    private func answer<Value: Sendable>(_ call: Call, _ work: @Sendable (inout State) -> Value) throws -> Value {
         try state.withLock { state in
             switch state.connection {
-            case .working: return work(&state)
+            case .working: break
             case .offline: throw URLError(.notConnectedToInternet)
             case .noPhone: throw AccessTokenError.phoneUnavailable
             case .refuses: throw APIError.httpError(statusCode: 422, responseBody: "")
@@ -95,11 +109,23 @@ final class FakeServer: KitchenAPI {
                 _ = work(&state)
                 throw URLError(.networkConnectionLost)
             }
+
+            switch state.problems[call] {
+            case nil: return work(&state)
+            case .refuses: throw APIError.httpError(statusCode: 400, responseBody: "")
+            case .breaks: throw APIError.httpError(statusCode: 500, responseBody: "")
+            case .breaksAfterwards:
+                _ = work(&state)
+                throw APIError.httpError(statusCode: 500, responseBody: "")
+            case .garbles:
+                _ = work(&state)
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))
+            }
         }
     }
 
     func getInventoryItems() async throws -> [InventoryItem] {
-        try answer(\.inventory)
+        try answer(.inventory, \.inventory)
     }
 
     func getInventoryHistory(cursor _: Date?) async throws -> [InventoryItem] {
@@ -111,15 +137,15 @@ final class FakeServer: KitchenAPI {
     }
 
     func updateInventoryItem(for itemId: Int, _ request: UpdateInventoryItemRequest) async throws {
-        try answer { $0.updates.append((itemId, request)) }
+        try answer(.updateInventory) { $0.updates.append((itemId, request)) }
     }
 
     func getShoppingItems() async throws -> [ShoppingItem] {
-        try answer(\.shopping)
+        try answer(.list, \.shopping)
     }
 
     func addShoppingItem(_ request: AddShoppingItemRequest) async throws -> [ShoppingItem] {
-        try answer { state in
+        try answer(.add) { state in
             state.nextID += 1
             let item = ShoppingItem(
                 id: state.nextID,
@@ -136,15 +162,15 @@ final class FakeServer: KitchenAPI {
     }
 
     func updateShoppingItem(for shoppingItemId: Int, _: UpdateShoppingItemRequest) async throws {
-        try answer { state in state.shopping.removeAll { $0.id == shoppingItemId } }
+        try answer(.complete) { state in state.shopping.removeAll { $0.id == shoppingItemId } }
     }
 
     func deleteGroceryItem(for itemId: Int) async throws {
-        try answer { state in state.shopping.removeAll { $0.id == itemId } }
+        try answer(.delete) { state in state.shopping.removeAll { $0.id == itemId } }
     }
 
     func createShoppingSession(_ request: CreateShoppingSessionRequest) async throws -> [InventoryItem] {
-        try answer { state in
+        try answer(.session) { state in
             let ids = request.shoppingItems.map(\.shoppingItemId)
             state.sessions.append(ids)
             let bought = state.shopping.filter { ids.contains($0.id) }

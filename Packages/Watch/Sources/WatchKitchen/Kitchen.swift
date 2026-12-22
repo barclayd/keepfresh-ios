@@ -17,6 +17,9 @@ public struct Kitchen: Codable, Sendable {
 
     var outbox: [PendingChange] = []
     var lastTemporaryID = 0
+    /// The ids the server gave things added on this watch, by the placeholder ids that screens and
+    /// widgets may still be holding.
+    var realIDs: [Int: Int] = [:]
 
     public init() {}
 
@@ -39,7 +42,7 @@ public struct Kitchen: Codable, Sendable {
     /// The next thing to pick up, starting from `id` and wrapping round to anything skipped.
     public func nextToBuy(after id: ShoppingItem.ID? = nil) -> ShoppingItem? {
         let route = shoppingRoute
-        guard let id, let index = route.firstIndex(where: { $0.id == id }) else {
+        guard let id = id.map(currentID), let index = route.firstIndex(where: { $0.id == id }) else {
             return route.first { !$0.isInBasket }
         }
         return (route[(index + 1)...] + route[..<index]).first { !$0.isInBasket }
@@ -51,6 +54,21 @@ public struct Kitchen: Codable, Sendable {
 
     public func shoppingItem(for product: Product) -> ShoppingItem? {
         shopping.first { $0.product?.id == product.id }
+    }
+
+    /// Something on the list, even if the server has given it its real id since `id` was read.
+    public func shoppingItem(id: ShoppingItem.ID) -> ShoppingItem? {
+        let id = currentID(id)
+        return shopping.first { $0.id == id }
+    }
+
+    private func currentID(_ id: ShoppingItem.ID) -> ShoppingItem.ID {
+        realIDs[id] ?? id
+    }
+
+    /// Whether anything is waiting for a connection.
+    public var hasUnsentChanges: Bool {
+        !outbox.isEmpty
     }
 
     /// Sent to the server once there is a connection.
@@ -93,7 +111,8 @@ public struct Kitchen: Codable, Sendable {
     // MARK: Changing
 
     /// Ticks or unticks something in the shop. Nothing is sent until the shop is finished.
-    public mutating func setInBasket(_ isInBasket: Bool, id: ShoppingItem.ID, now: Date = Date()) {
+    mutating func setInBasket(_ isInBasket: Bool, id: ShoppingItem.ID, now: Date = Date()) {
+        let id = currentID(id)
         guard let index = shopping.firstIndex(where: { $0.id == id }) else { return }
         if isInBasket {
             shopStartedAt = shopStartedAt ?? now
@@ -108,7 +127,15 @@ public struct Kitchen: Codable, Sendable {
         if basket.isEmpty { shopStartedAt = nil }
     }
 
+    /// Puts anything ticked off from a widget in the basket.
+    mutating func apply(_ ticks: [KitchenFile.Tick]) {
+        for tick in ticks where shoppingItem(id: tick.id)?.isInBasket == false {
+            setInBasket(true, id: tick.id, now: tick.date)
+        }
+    }
+
     mutating func setExpiryDate(_ date: Date, shoppingID id: ShoppingItem.ID) {
+        let id = currentID(id)
         guard let index = shopping.firstIndex(where: { $0.id == id }) else { return }
         shopping[index].expiryDate = date
     }
@@ -129,16 +156,17 @@ public struct Kitchen: Codable, Sendable {
     mutating func finish(_ id: InventoryItem.ID, wastePercentage: Int, now: Date = Date()) {
         guard let item = inventory.first(where: { $0.id == id }) else { return }
         inventory.removeAll { $0.id == id }
-        outbox.append(PendingChange(.updateInventory(
+        let change = PendingChange(.updateInventory(
             id: id,
             request: UpdateInventoryItemRequest(
                 status: wastePercentage == 0 ? .consumed : .discarded,
-                percentageRemaining: Double(wastePercentage)))))
+                percentageRemaining: Double(wastePercentage))))
+        outbox.append(change)
         remember(item.product, keptIn: item.storageLocation)
 
         let hasMore = inventory.contains { $0.product.category.id == item.product.category.id }
         if wastePercentage == 0, !hasMore, shoppingItem(for: item.product) == nil {
-            add(item.product, to: item.storageLocation, source: .ai, now: now)
+            add(item.product, to: item.storageLocation, source: .ai, cause: change.id, now: now)
         }
     }
 
@@ -146,6 +174,7 @@ public struct Kitchen: Codable, Sendable {
         _ product: Product,
         to place: StorageLocation?,
         source: ShoppingItemSource = .user,
+        cause: PendingChange.ID? = nil,
         now: Date = Date())
     {
         appendToList(
@@ -157,6 +186,7 @@ public struct Kitchen: Codable, Sendable {
                 storageLocation: place,
                 productId: product.id,
                 quantity: 1),
+            cause: cause,
             now: now)
     }
 
@@ -172,8 +202,9 @@ public struct Kitchen: Codable, Sendable {
     }
 
     mutating func removeFromList(_ id: ShoppingItem.ID) {
+        let id = currentID(id)
         shopping.removeAll { $0.id == id }
-        if id > 0 || outbox.contains(where: { $0.addsShoppingItem(id) && $0.wasAttempted }) {
+        if id > 0 || outbox.contains(where: { $0.addsShoppingItem(id) && $0.listBefore != nil }) {
             outbox.append(PendingChange(.removeShopping(id: id)))
         } else {
             // Never left the watch, so there is nothing to undo.
@@ -215,7 +246,13 @@ public struct Kitchen: Codable, Sendable {
         recentPlaces = recentPlaces.filter { id, _ in recent.contains { $0.id == id } }
     }
 
-    private mutating func appendToList(title: String?, product: Product?, request: AddShoppingItemRequest, now: Date) {
+    private mutating func appendToList(
+        title: String?,
+        product: Product?,
+        request: AddShoppingItemRequest,
+        cause: PendingChange.ID? = nil,
+        now: Date)
+    {
         lastTemporaryID -= 1
         shopping.append(ShoppingItem(
             id: lastTemporaryID,
@@ -226,7 +263,7 @@ public struct Kitchen: Codable, Sendable {
             status: .created,
             storageLocation: request.storageLocation,
             product: product))
-        outbox.append(PendingChange(.addShopping(temporaryID: lastTemporaryID, request: request)))
+        outbox.append(PendingChange(.addShopping(temporaryID: lastTemporaryID, request: request), cause: cause))
     }
 
     // MARK: Merging with the server
@@ -256,6 +293,7 @@ public struct Kitchen: Codable, Sendable {
             return item
         }
         shopping = merged
+        realIDs = realIDs.filter { _, id in merged.contains { $0.id == id } }
 
         for change in outbox {
             reapply(change)
@@ -290,12 +328,32 @@ public struct Kitchen: Codable, Sendable {
         for index in outbox.indices {
             outbox[index].replaceShoppingID(temporaryID, with: item.id)
         }
+        realIDs[temporaryID] = item.id
         guard let index = shopping.firstIndex(where: { $0.id == temporaryID }) else { return }
-        guard !shopping.contains(where: { $0.id == item.id }) else {
-            shopping.remove(at: index)
-            return
-        }
         shopping[index].id = item.id
+
+        // A refresh may have brought in the server's copy first. Keep whichever is in the basket.
+        let copies = shopping.filter { $0.id == item.id }
+        guard copies.count > 1, let copy = copies.first(where: \.isInBasket) ?? copies.first else { return }
+        shopping[index] = copy
+        let position = shopping[...index].count { $0.id != item.id }
+        shopping.removeAll { $0.id == item.id }
+        shopping.insert(copy, at: position)
+    }
+
+    /// Gives up on a change, and on anything that only makes sense if it had worked.
+    mutating func drop(_ id: PendingChange.ID) {
+        guard let change = outbox.first(where: { $0.id == id }) else { return }
+        outbox.removeAll { $0.id == id }
+
+        if case let .addShopping(temporaryID, _) = change.action {
+            shopping.removeAll { $0.id == temporaryID }
+            outbox = outbox.compactMap { $0.without(shoppingID: temporaryID) }
+            if basket.isEmpty { shopStartedAt = nil }
+        }
+        for effect in outbox where effect.cause == id {
+            drop(effect.id)
+        }
     }
 
     mutating func addBought(_ items: [InventoryItem]) {
@@ -309,9 +367,39 @@ public struct Kitchen: Codable, Sendable {
     }
 }
 
-extension PendingChange {
-    func addsShoppingItem(_ id: ShoppingItem.ID) -> Bool {
-        if case let .addShopping(temporaryID, _) = action { temporaryID == id } else { false }
+extension Kitchen {
+    /// Reads whatever it can. Food can be fetched again, but unsent changes can't, so an update that
+    /// changes how one part is stored mustn't lose the rest.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<Value: Decodable>(_ key: CodingKeys) -> Value? {
+            try? container.decodeIfPresent(Value.self, forKey: key)
+        }
+
+        let inventory: [InventoryItem]? = value(.inventory)
+        let shopping: [ShoppingItem]? = value(.shopping)
+        self.inventory = inventory ?? []
+        self.shopping = shopping ?? []
+        recent = value(.recent) ?? []
+        recentPlaces = value(.recentPlaces) ?? [:]
+        shelfLives = value(.shelfLives) ?? [:]
+        shopStartedAt = value(.shopStartedAt)
+        // Without these there is nothing to show until the next refresh.
+        refreshedAt = inventory == nil || shopping == nil ? nil : value(.refreshedAt)
+
+        let outbox: [Readable<PendingChange>]? = value(.outbox)
+        self.outbox = (outbox ?? []).compactMap(\.value)
+        lastTemporaryID = value(.lastTemporaryID) ?? 0
+        realIDs = value(.realIDs) ?? [:]
+    }
+
+    /// Something in a list that is skipped, rather than losing the whole list, if it can't be read.
+    private struct Readable<Value: Decodable>: Decodable {
+        let value: Value?
+
+        init(from decoder: any Decoder) throws {
+            value = try? Value(from: decoder)
+        }
     }
 }
 
