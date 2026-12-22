@@ -1,3 +1,4 @@
+import Extensions
 import Foundation
 import Models
 import Testing
@@ -60,6 +61,48 @@ struct KitchenStoreTests {
         #expect(server[\.updates].map(\.id) == [1])
         #expect(server[\.updates].first?.request.status == .discarded)
         #expect(reopened.kitchen.outbox.isEmpty)
+    }
+
+    @Test("Moves an item, and gives it the longer date")
+    func movesAnItemAndGivesItTheLongerDate() async throws {
+        let bread = InventoryItem.sample(1, "Bread", days: 1, place: .pantry)
+        let server = FakeServer(inventory: [bread])
+        let store = store(server)
+        await store.refresh()
+
+        let longer = try #require(Calendar.current.date(byAdding: .day, value: 60, to: .now))
+        store.move(bread, to: .freezer, expiryDate: longer)
+        #expect(store.kitchen.inventory.first?.storageLocation == .freezer)
+        #expect(store.kitchen.inventory.first?.expiryDate == longer)
+        await store.refresh()
+
+        #expect(server[\.updates].map(\.id) == [1])
+        #expect(server[\.updates].first?.request.storageLocation == .freezer)
+        #expect(server[\.updates].first?.request.expiryDate == longer)
+        #expect(server[\.updates].first?.request.status == nil)
+    }
+
+    @Test("A move counts the days an item has already been here")
+    func aMoveCountsTheDaysAnItemHasAlreadyBeenHere() throws {
+        let bread = InventoryItem.sample(1, "Bread", days: 1, place: .pantry)
+        var kitchen = Kitchen()
+        #expect(kitchen.expiryDate(moving: bread, to: .freezer) == nil)
+
+        kitchen.shelfLives[bread.product.category.id] = try JSONDecoder().decode(InventorySuggestionsResponse.self, from: Data("""
+        {
+            "shelfLifeInDays": {
+                "opened": { "pantry": 2, "fridge": 3, "freezer": 60 },
+                "unopened": { "pantry": 5, "fridge": 1, "freezer": 90 }
+            },
+            "expiryType": "Use By",
+            "recommendedStorageLocation": "Pantry"
+        }
+        """.utf8))
+
+        // Added yesterday, so 89 of its 90 days in the freezer are left, and none of its 1 day in the fridge.
+        let frozen = try #require(kitchen.expiryDate(moving: bread, to: .freezer))
+        #expect(frozen.time(.until).totalDays == 89)
+        #expect(kitchen.expiryDate(moving: bread, to: .fridge) == nil)
     }
 
     @Test("A change made mid-refresh isn't undone by it")

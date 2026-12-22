@@ -48,6 +48,10 @@ public struct Kitchen: Codable, Sendable {
         return (route[(index + 1)...] + route[..<index]).first { !$0.isInBasket }
     }
 
+    public func item(_ id: InventoryItem.ID) -> InventoryItem? {
+        inventory.first { $0.id == id }
+    }
+
     public func items(in place: StorageLocation) -> [InventoryItem] {
         inventory.filter { $0.storageLocation == place }
     }
@@ -103,6 +107,16 @@ public struct Kitchen: Codable, Sendable {
         return Calendar.current.date(byAdding: .day, value: days, to: now)
     }
 
+    /// The date to use once `item` is kept in `place` instead, counting the days it has already been here.
+    /// Nil leaves the date alone. The iPhone suggests the same one.
+    public func expiryDate(moving item: InventoryItem, to place: StorageLocation, now: Date = Date()) -> Date? {
+        let status: ProductSearchItemStatus = item.status == .opened ? .opened : .unopened
+        guard let shelfLife = shelfLives[item.product.category.id]?.shelfLifeInDays[status][place] else { return nil }
+        let days = shelfLife - item.createdAt.time(.since, from: now).totalDays
+        guard days > 0 else { return nil }
+        return Calendar.current.date(byAdding: .day, value: days, to: now)
+    }
+
     /// Where a product was last kept, or where that kind of food usually goes.
     public func usualPlace(for product: Product) -> StorageLocation? {
         recentPlaces[product.id] ?? shelfLives[product.category.id]?.recommendedStorageLocation
@@ -151,10 +165,20 @@ public struct Kitchen: Codable, Sendable {
             request: UpdateInventoryItemRequest(status: .opened, percentageRemaining: nil, expiryDate: expiryDate))))
     }
 
+    mutating func move(_ id: InventoryItem.ID, to place: StorageLocation, expiryDate: Date?) {
+        guard let index = inventory.firstIndex(where: { $0.id == id }) else { return }
+        inventory[index].storageLocation = place
+        if let expiryDate { inventory[index].expiryDate = expiryDate }
+        sortInventory()
+        outbox.append(PendingChange(.updateInventory(
+            id: id,
+            request: UpdateInventoryItemRequest(storageLocation: place, percentageRemaining: nil, expiryDate: expiryDate))))
+    }
+
     /// Finishes an item. When nothing was wasted and it was the last of its kind, it goes back on
     /// the shopping list, as it does on the iPhone.
     mutating func finish(_ id: InventoryItem.ID, wastePercentage: Int, now: Date = Date()) {
-        guard let item = inventory.first(where: { $0.id == id }) else { return }
+        guard let item = item(id) else { return }
         inventory.removeAll { $0.id == id }
         let change = PendingChange(.updateInventory(
             id: id,

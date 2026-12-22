@@ -69,6 +69,10 @@ public final class KitchenStore {
         change { $0.open(item.id, expiryDate: expiryDate) }
     }
 
+    public func move(_ item: InventoryItem, to place: StorageLocation, expiryDate: Date? = nil) {
+        change { $0.move(item.id, to: place, expiryDate: expiryDate) }
+    }
+
     public func finish(_ item: InventoryItem, wastePercentage: Int) {
         change { $0.finish(item.id, wastePercentage: wastePercentage) }
     }

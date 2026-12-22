@@ -30,5 +30,5 @@ let package = Package(
         .testTarget(name: "WatchSyncTests", dependencies: ["WatchSync"]),
         .testTarget(
             name: "WatchKitchenTests",
-            dependencies: ["Models", "Network", "WatchKitchen", "WatchSync"]),
+            dependencies: ["Extensions", "Models", "Network", "WatchKitchen", "WatchSync"]),
     ])
