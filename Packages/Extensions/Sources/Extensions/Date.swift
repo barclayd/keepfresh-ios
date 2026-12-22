@@ -26,6 +26,22 @@ public extension Date {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.string(from: self)
     }
+
+    /// Reads a date with or without milliseconds, which `ISO8601DateFormatter` can't do in one go.
+    init?(isoString: String) {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        if let date = formatter.date(from: isoString) {
+            self = date
+            return
+        }
+
+        formatter.formatOptions = .withInternetDateTime
+
+        guard let date = formatter.date(from: isoString) else { return nil }
+        self = date
+    }
 }
 
 public enum TimeDirection {
