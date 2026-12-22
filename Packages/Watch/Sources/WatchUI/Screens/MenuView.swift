@@ -77,6 +77,7 @@ struct MenuView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 11)
+            .padding(.vertical, 5)
             .frame(minHeight: 44)
         }
         .buttonStyle(CardButtonStyle(color: background))

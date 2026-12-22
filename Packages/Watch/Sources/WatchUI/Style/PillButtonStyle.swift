@@ -19,6 +19,7 @@ struct PillButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(minWidth: 35, maxWidth: fillsWidth ? .infinity : nil)
             .frame(height: Self.height.scaled)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .background(background, in: .capsule)
             .overlay {
                 if background == .watchButton {

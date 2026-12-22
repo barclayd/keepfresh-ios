@@ -73,6 +73,7 @@ private struct PlaceRow: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 10)
+            .padding(.vertical, 5)
             .frame(minHeight: 54)
         }
         .buttonStyle(CardButtonStyle(color: place.watchColor.opacity(0.18)))
