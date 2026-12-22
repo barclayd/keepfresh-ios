@@ -11,4 +11,5 @@ let package = Package(
     ],
     targets: [
         .target(name: "Extensions"),
+        .testTarget(name: "ExtensionsTests", dependencies: ["Extensions"]),
     ])
