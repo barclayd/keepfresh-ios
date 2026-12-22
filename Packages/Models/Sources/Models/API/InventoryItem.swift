@@ -220,7 +220,12 @@ public extension InventoryItem {
 
 public extension InventoryItem {
     var consumptionUrgency: ConsumptionUrgency {
-        let days = expiryDate.timeUntil.totalDays
+        consumptionUrgency(on: Date())
+    }
+
+    /// Takes a date so widgets can work out tomorrow's colours today.
+    func consumptionUrgency(on date: Date) -> ConsumptionUrgency {
+        let days = expiryDate.time(.until, from: date).totalDays
         let prediction = consumptionPrediction
 
         if days <= 0 { return .critical }
@@ -237,7 +242,11 @@ public extension InventoryItem {
     }
 
     var progress: Double {
-        let daysUntilExpiry = expiryDate.timeUntil.totalDays
+        progress(on: Date())
+    }
+
+    func progress(on date: Date) -> Double {
+        let daysUntilExpiry = expiryDate.time(.until, from: date).totalDays
 
         let daysToExpiryWhenFirstAdded = expiryDate.time(.until, from: createdAt).totalDays
 
