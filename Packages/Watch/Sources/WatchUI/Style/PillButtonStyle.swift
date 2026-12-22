@@ -16,7 +16,7 @@ struct PillButtonStyle: ButtonStyle {
             .watchFont(15, .bold)
             .labelStyle(PillLabelStyle())
             .foregroundStyle(foreground)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10.scaled)
             .frame(minWidth: 35, maxWidth: fillsWidth ? .infinity : nil)
             .frame(height: Self.height.scaled)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -34,10 +34,14 @@ struct PillButtonStyle: ButtonStyle {
     }
 }
 
+/// Small watches drop the icon so the word is never cut short.
 private struct PillLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 5) {
-            configuration.icon.imageScale(.small)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 5) {
+                configuration.icon.imageScale(.small)
+                configuration.title
+            }
             configuration.title
         }
     }
