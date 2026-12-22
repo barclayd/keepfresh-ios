@@ -97,6 +97,10 @@ public final class KitchenStore {
         changeLocally { $0.setExpiryDate(date, shoppingID: item.id) }
     }
 
+    public func cancelShop() {
+        changeLocally { $0.cancelShop() }
+    }
+
     public func finishShop() {
         change { $0.finishShop() }
     }

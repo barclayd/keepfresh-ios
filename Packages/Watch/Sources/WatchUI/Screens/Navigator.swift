@@ -53,6 +53,12 @@ final class Navigator {
         path.removeSubrange(index...)
     }
 
+    /// Goes back to wherever the shop was started from.
+    func leaveShop() {
+        guard let index = path.firstIndex(where: { $0 == .shop || $0 == .basket }) else { return }
+        path.removeSubrange(index...)
+    }
+
     /// Links from widgets: `keepfresh://watch/shop`, `keepfresh://watch/item/42`.
     func open(_ url: URL) {
         guard let link = KitchenLink(url) else { return }
