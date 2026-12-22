@@ -155,33 +155,36 @@ private struct NextToBuyCard: View {
         let total = kitchen.shopping.count
         let inBasket = kitchen.basket.count
 
-        HStack(spacing: 7) {
+        HStack(spacing: 5) {
             WidgetPicture(icon: item.product?.category.icon)
-                .frame(maxWidth: 42, maxHeight: 56)
+                .frame(width: 52, height: 52)
+                .padding(.leading, -7)
+                .padding(.trailing, -5)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.shortName)
                     .font(.system(.headline, design: .rounded, weight: .bold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
-                Text("\(item.storageLocation.watchTitle) \(inBasket + 1)/\(total)")
+                Text("\(item.storageLocation.watchTitle) \(inBasket)/\(total)")
                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
                     .foregroundStyle(color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .layoutPriority(1)
-                ViewThatFits(in: .vertical) {
-                    BrandLine()
+                ViewThatFits {
+                    BrandLine(isCompact: true)
+                    AvocadoMark().frame(width: 14, height: 14)
                     EmptyView()
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button(intent: PutInBasketIntent(itemID: item.id)) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Color.watchScreen)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 37, height: 37)
                     .background(color, in: .circle)
             }
             .buttonStyle(.plain)

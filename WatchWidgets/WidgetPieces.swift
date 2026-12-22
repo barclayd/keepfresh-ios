@@ -47,11 +47,22 @@ struct AvocadoMark: View {
 }
 
 struct BrandLine: View {
+    /// For cards that share their width with a button.
+    var isCompact = false
+
+    private var markSize: CGFloat { isCompact ? 12 : 14 }
+
+    private var font: Font {
+        isCompact
+            ? .system(size: 12, weight: .semibold, design: .rounded)
+            : .system(.caption2, design: .rounded, weight: .semibold)
+    }
+
     var body: some View {
-        HStack(spacing: 4) {
-            AvocadoMark().frame(width: 14, height: 14)
+        HStack(spacing: isCompact ? 3 : 4) {
+            AvocadoMark().frame(width: markSize, height: markSize)
             Text("KeepFresh")
-                .font(.system(.caption2, design: .rounded, weight: .semibold))
+                .font(font)
                 .foregroundStyle(Color(watch: 0xD9E3EE))
         }
         .accessibilityHidden(true)
