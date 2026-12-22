@@ -14,7 +14,7 @@
 
         /// Asks the iPhone for a token, launching KeepFresh there in the background if needed.
         public func fetchAccessToken() async throws -> AccessToken {
-            await activated()
+            try await activated()
 
             let request = try JSONEncoder().encode(WatchRequest.accessToken)
             let data: Data = try await withCheckedThrowingContinuation { continuation in
@@ -40,15 +40,21 @@
             WCSession.default.transferUserInfo([WatchNotice.kitchenChanged: true])
         }
 
-        private func activated() async {
+        private func activated() async throws {
             await withCheckedContinuation { continuation in
                 let isActivated = activation.withLock { waiting in
                     guard WCSession.default.activationState != .activated else { return true }
                     waiting.append(continuation)
                     return false
                 }
-                if isActivated { continuation.resume() }
+                if isActivated {
+                    continuation.resume()
+                } else {
+                    // An earlier attempt may have failed, and nothing else would try again.
+                    WCSession.default.activate()
+                }
             }
+            guard WCSession.default.activationState == .activated else { throw AccessTokenError.phoneUnavailable }
         }
 
         public func session(_: WCSession, activationDidCompleteWith _: WCSessionActivationState, error _: (any Error)?) {
