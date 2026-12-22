@@ -1,3 +1,4 @@
+import Extensions
 import Foundation
 import Models
 import Networking
@@ -165,7 +166,7 @@ public class PushNotifications: NSObject {
 
     private func parseDateFromPayload(_ value: Any?) -> Date? {
         guard let dateString = value as? String else { return nil }
-        return ISO8601DateFormatter().date(from: dateString)
+        return Date(isoString: dateString)
     }
 }
 

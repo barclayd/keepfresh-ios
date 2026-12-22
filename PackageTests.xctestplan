@@ -30,6 +30,13 @@
         "identifier": "SharedUITests",
         "name": "SharedUITests"
       }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Extensions",
+        "identifier": "ExtensionsTests",
+        "name": "ExtensionsTests"
+      }
     }
   ],
   "version": 1
