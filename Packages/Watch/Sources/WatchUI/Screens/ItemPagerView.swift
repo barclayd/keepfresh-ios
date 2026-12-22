@@ -99,7 +99,7 @@ struct ItemNameView: View {
     let id: InventoryItem.ID
 
     var body: some View {
-        if let item = store.kitchen.inventory.first(where: { $0.id == id }) {
+        if let item = store.kitchen.item(id) {
             FullNameView(product: item.product, name: item.product.name)
                 .overlay { EdgeRing(progress: item.timeLeft(), color: item.consumptionUrgency.watchColor) }
         }

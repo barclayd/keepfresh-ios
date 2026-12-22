@@ -21,8 +21,12 @@ public actor GroceryPictures {
 
     /// What's already on disk, shrunk to `maxPixels` and without asking the network.
     public static func saved(_ icon: String, in folder: URL, maxPixels: Int) -> CGImage? {
-        let url = url(for: icon, in: folder.appending(path: "Pictures"))
-        return CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { shrink($0, to: maxPixels) }
+        picture(at: url(for: icon, in: folder.appending(path: "Pictures")), maxPixels: maxPixels)
+    }
+
+    /// A picture from anywhere on disk, such as one that came with a notification.
+    public static func picture(at url: URL, maxPixels: Int) -> CGImage? {
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { shrink($0, to: maxPixels) }
     }
 
     public func picture(for icon: String) async -> CGImage? {

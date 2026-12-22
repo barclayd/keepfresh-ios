@@ -7,9 +7,11 @@ public struct KeepFreshWatchView: View {
     @State private var navigator = Navigator()
 
     @Bindable private var store: KitchenStore
+    private let notifications: NotificationInbox
 
-    public init(store: KitchenStore) {
+    public init(store: KitchenStore, notifications: NotificationInbox) {
         self.store = store
+        self.notifications = notifications
     }
 
     public var body: some View {
@@ -24,6 +26,7 @@ public struct KeepFreshWatchView: View {
                 switch sheet {
                 case let .open(item): OpenItemView(item: item)
                 case let .finish(item): FinishItemView(item: item)
+                case let .move(item, place): MoveItemView(item: item, place: place)
                 }
             }
             .presentationBackground(.black)
@@ -37,10 +40,25 @@ public struct KeepFreshWatchView: View {
         .environment(navigator)
         .preferredColorScheme(.dark)
         .onOpenURL { navigator.open($0) }
+        .onChange(of: notifications.tapped, initial: true) { _, tap in
+            guard let tap else { return }
+            notifications.tapped = nil
+            Task { await open(tap) }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             store.collectTicks()
             Task { await store.refresh() }
+        }
+    }
+
+    /// The food can be newer than the watch's last refresh, or already gone.
+    private func open(_ tap: NotificationInbox.Tap) async {
+        if store.kitchen.item(tap.inventoryItemId) == nil { await store.refresh() }
+        if let item = store.kitchen.item(tap.inventoryItemId) {
+            navigator.open(item, action: tap.action)
+        } else {
+            navigator.open(KitchenLink.today.url)
         }
     }
 

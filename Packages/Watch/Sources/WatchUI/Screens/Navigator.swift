@@ -18,11 +18,13 @@ enum Route: Hashable {
 enum ItemSheet: Identifiable {
     case open(InventoryItem)
     case finish(InventoryItem)
+    case move(InventoryItem, to: StorageLocation)
 
     var id: String {
         switch self {
         case let .open(item): "open-\(item.id)"
         case let .finish(item): "finish-\(item.id)"
+        case let .move(item, place): "move-\(item.id)-\(place.id)"
         }
     }
 }
@@ -59,6 +61,17 @@ final class Navigator {
         case .today: path = [.today]
         case .shop: path = [.shop]
         case let .item(id): path = [.today, .item(id, among: nil)]
+        }
+    }
+
+    /// Goes to the item a notification was about, and on to whatever its button does.
+    func open(_ item: InventoryItem, action: ExpiryNotification.Action?) {
+        path = [.today, .item(item.id, among: nil)]
+        sheet = switch action {
+        case .open where item.status == .unopened: .open(item)
+        case .finish: .finish(item)
+        case let .move(place) where place != item.storageLocation: .move(item, to: place)
+        default: nil
         }
     }
 }
