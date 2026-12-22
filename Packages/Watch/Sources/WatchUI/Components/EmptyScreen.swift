@@ -15,7 +15,7 @@ struct EmptyScreen<Action: View>: View {
 
     private var content: some View {
         VStack(spacing: 4) {
-            Image("Avocado", bundle: .module)
+            Image.avocado
                 .resizable()
                 .scaledToFit()
                 .frame(width: 72.scaled, height: 72.scaled)

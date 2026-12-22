@@ -61,7 +61,7 @@ public nonisolated extension StorageLocation {
 }
 
 /// Things with no place, such as kitchen roll, are bought but not kept track of.
-nonisolated extension StorageLocation? {
+public nonisolated extension StorageLocation? {
     var watchColor: Color {
         self?.watchColor ?? .watchOther
     }
