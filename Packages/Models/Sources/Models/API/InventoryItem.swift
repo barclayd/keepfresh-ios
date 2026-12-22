@@ -262,7 +262,7 @@ public extension InventoryItem {
     }
 }
 
-public struct Product: Codable, Sendable, Hashable {
+public struct Product: Codable, Sendable, Hashable, Identifiable {
     public init(
         id: Int,
         name: String,
