@@ -568,7 +568,7 @@ struct KitchenStoreTests {
     @Test("Goes back through what was bought to have enough to browse, newest first and each food once")
     func goesBackThroughWhatWasBought() async {
         let server = FakeServer(inventory: [.sample(1, "Peas")])
-        server[\.history] = (0..<24).map { index in
+        server[\.history] = (0 ..< 24).map { index in
             .sample(
                 500 + index,
                 "Food \(index)",
@@ -578,14 +578,14 @@ struct KitchenStoreTests {
         }
         let store = store(server)
         await store.refresh()
-        #expect(store.kitchen.recent.map(\.id) == Array(10..<33))
+        #expect(store.kitchen.recent.map(\.id) == Array(10 ..< 33))
         #expect(store.kitchen.usualPlace(for: .sample(20, "Food 10")) == .pantry)
     }
 
     @Test("Older food doesn't push out what was added on the watch")
     func olderFoodDoesntPushOutWhatWasAdded() async {
         let server = FakeServer(inventory: [.sample(1, "Peas")])
-        server[\.history] = (0..<50).map { index in
+        server[\.history] = (0 ..< 50).map { index in
             .sample(500 + index, "Food \(index)", productID: 10 + index, updatedAt: .now.addingTimeInterval(-Double(index) * 3600))
         }
         server[\.problems] = [.history: .breaks]
