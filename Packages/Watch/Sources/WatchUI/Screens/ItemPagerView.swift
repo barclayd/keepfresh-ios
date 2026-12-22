@@ -59,11 +59,12 @@ private struct ItemView: View {
 
         HeroCanvas(
             name: item.product.displayName,
-            detail: HeroDetail(
-                place: item.storageLocation,
-                text: item.product.watchDetail,
-                shortText: item.product.brand.name,
-                predictedUse: item.predictedUse),
+            // The size is the first thing to go when there isn't room for it all.
+            detail: ViewThatFits(in: .horizontal) {
+                ForEach([item.product.watchDetail, item.product.brand.name], id: \.self) { text in
+                    HeroDetail(place: item.storageLocation, text: text, predictedUse: item.predictedUse)
+                }
+            },
             showFullName: { navigator.show(.itemDetails(item.id)) })
         {
             GroceryPicture(item.product.category.icon)
