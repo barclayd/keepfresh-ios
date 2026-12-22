@@ -105,7 +105,7 @@ private struct ShoppingView: View {
                 title: hasLoaded ? "Nothing to buy" : "Open KeepFresh",
                 message: hasLoaded ? "Your shopping list is empty" : "To bring your list over")
                 .containerBackground(for: .widget) {
-                    CardBackground(colors: [Color(watch: 0x243140), Color(watch: 0x151D26)])
+                    CardBackground(colors: .plainCard)
                 }
         } else {
             ToBuyCard(items: entry.kitchen.leftToBuy)
@@ -194,7 +194,7 @@ private struct NextToBuyCard: View {
         .containerBackground(for: .widget) {
             CardBackground(
                 colors: [Color(watch: 0x2C4C6B), Color(watch: 0x15222E)],
-                edge: (Double(inBasket) / Double(max(total, 1)), color))
+                edge: CardEdge(progress: Double(inBasket) / Double(max(total, 1)), color: color))
         }
     }
 }

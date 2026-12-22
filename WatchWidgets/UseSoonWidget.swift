@@ -47,13 +47,15 @@ private struct UseSoonView: View {
                     Label("\(item.product.category.name), \(left.plainLabel.lowercased())", systemImage: "leaf")
                         .containerBackground(.clear, for: .widget)
                 default:
-                    UseSoonCard(item: item, left: left, color: color)
-                        .cardMargins(vertical: 8)
-                        .containerBackground(for: .widget) {
-                            CardBackground(
-                                colors: item.consumptionUrgency(on: entry.date).cardColors,
-                                edge: (timeLeft, color))
-                        }
+                    ItemCard(name: item.product.category.name, left: left, color: color) {
+                        WidgetPicture(icon: item.product.category.icon)
+                    }
+                    .cardMargins(vertical: 8)
+                    .containerBackground(for: .widget) {
+                        CardBackground(
+                            colors: item.consumptionUrgency(on: entry.date).cardColors,
+                            edge: CardEdge(progress: timeLeft, color: color))
+                    }
                 }
             }
             .widgetURL(KitchenLink.item(item.id).url)
@@ -105,45 +107,6 @@ private struct TimeLeftRing: View {
     }
 }
 
-private struct UseSoonCard: View {
-    let item: InventoryItem
-    let left: RelativeTime
-    let color: Color
-
-    var body: some View {
-        HStack(spacing: 8) {
-            WidgetPicture(icon: item.product.category.icon)
-                .frame(maxWidth: 65, maxHeight: 65)
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(item.product.category.name)
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if left.amount == 0 {
-                        Text("Today").font(.shrikhand(21))
-                    } else {
-                        Text(abs(left.amount), format: .number).font(.shrikhand(24))
-                        Text(left.caption).font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    }
-                }
-                .foregroundStyle(color)
-                .widgetAccentable()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .layoutPriority(1)
-
-                ViewThatFits(in: .vertical) {
-                    BrandLine()
-                    EmptyView()
-                }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}
-
 struct NothingLeftView: View {
     let kitchen: Kitchen
     let family: WidgetFamily
@@ -169,18 +132,8 @@ struct NothingLeftView: View {
         default:
             AllUsedUpCard(title: title, message: hasLoaded ? "Nothing left to eat" : "To bring your kitchen over")
                 .containerBackground(for: .widget) {
-                    CardBackground(colors: [Color(watch: 0x243140), Color(watch: 0x151D26)])
+                    CardBackground(colors: .plainCard)
                 }
-        }
-    }
-}
-
-extension ConsumptionUrgency {
-    var cardColors: [Color] {
-        switch self {
-        case .critical: [Color(watch: 0x5A2A22), Color(watch: 0x241412)]
-        case .attention: [Color(watch: 0x54431F), Color(watch: 0x221C10)]
-        case .good: [Color(watch: 0x25472E), Color(watch: 0x122117)]
         }
     }
 }

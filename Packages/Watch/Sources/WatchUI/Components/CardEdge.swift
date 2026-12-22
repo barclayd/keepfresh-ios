@@ -1,20 +1,23 @@
 import SwiftUI
 
-/// Progress round the edge of a Smart Stack card, starting from the middle of the top.
+/// Progress round the edge of a card, starting from the middle of the top.
 public struct CardEdge: View {
     private let progress: Double
     private let color: Color
+    private let cornerRadius: CGFloat?
 
-    public init(progress: Double, color: Color) {
+    /// Without a `cornerRadius` it follows the Smart Stack's own.
+    public init(progress: Double, color: Color, cornerRadius: CGFloat? = nil) {
         self.progress = progress
         self.color = color
+        self.cornerRadius = cornerRadius
     }
 
     public var body: some View {
         GeometryReader { card in
             let width: CGFloat = 4
             let corner = card.containerCornerInsets.topLeading.width
-            let radius = (corner > 0 ? corner : 14.5) - width / 2
+            let radius = (cornerRadius ?? (corner > 0 ? corner : 14.5)) - width / 2
 
             ZStack {
                 EdgeRingShape(progress: 1, cornerRadius: radius)
