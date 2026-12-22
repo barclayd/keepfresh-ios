@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Models",
-    platforms: [.iOS("26.0")],
+    platforms: [.iOS("26.0"), .watchOS("26.0")],
     products: [
         .library(name: "Models", type: .static, targets: ["Models"]),
     ],
@@ -16,4 +16,7 @@ let package = Package(
             name: "Models",
             dependencies: ["DesignSystem", "Extensions"],
             resources: [.process("Resources")]),
+        .testTarget(
+            name: "ModelsTests",
+            dependencies: ["Models"]),
     ])

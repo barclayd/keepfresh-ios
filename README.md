@@ -15,13 +15,15 @@ A modern iOS app for managing grocery inventory and tracking food expiration dat
 - **Shopping Mode** - Interactive shopping experience with category-based organization and completion tracking
 - **Barcode Scanning** - Quickly add products by scanning barcodes
 - **AI Suggestions** - Get intelligent recommendations for shopping items based on consumption patterns
+- **Apple Watch** - Use up, shop and check the kitchen from the wrist, with widgets for the Smart Stack and watch faces ([details](Docs/AppleWatch.md))
 - **Push Notifications** - Receive timely reminders about expiring items with quick actions
 - **UK Supermarket Integration** - Product database featuring Tesco, Sainsbury's, M&S, Aldi, Lidl, Morrisons, Asda, and Co-op
 
 ## Requirements
 
 - iOS 26.0+
-- Xcode 16+
+- watchOS 26.0+ for the Apple Watch app
+- Xcode 27+
 - Swift 6.2
 
 ## Architecture
@@ -33,6 +35,8 @@ KeepFresh uses a modular Swift Package Manager architecture with the `@Observabl
 ```
 keepfresh-ios/
 ├── App/                     # Main app entry point
+├── WatchApp/                # Apple Watch app entry point
+├── WatchWidgets/            # Apple Watch widgets
 ├── Packages/
 │   ├── Models/              # Data models and caching
 │   ├── Network/             # API client
@@ -41,6 +45,7 @@ keepfresh-ios/
 │   ├── Router/              # Navigation
 │   ├── DesignSystem/        # UI components and tokens
 │   ├── Notifications/       # Push notification handling
+│   ├── Watch/               # Apple Watch sync, storage and screens
 │   └── Features/
 │       ├── TodayUI/         # Expiry overview
 │       ├── SearchUI/        # Product search
@@ -85,6 +90,7 @@ The app is structured as a monorepo with modular SPM packages. Each package has 
 | **Extensions** | Utility extensions for `Date`, `Color`, `Array`. |
 | **Intelligence** | Consumption prediction and usage percentage calculations. |
 | **Utils** | General utilities. |
+| **Watch** | `WatchSync` (access token from the iPhone), `WatchKitchen` (saved kitchen and unsent changes) and `WatchUI` (screens). |
 
 ### Adding a New Package
 

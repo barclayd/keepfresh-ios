@@ -1,15 +1,22 @@
-import Authentication
+#if os(iOS)
+    import Authentication
+#endif
 import Foundation
+
+/// Supplies the bearer token for a request, or `nil` to send it without one.
+public typealias AccessTokenProvider = @Sendable () async throws -> String?
 
 public actor APIClient {
     private let baseURL: URL
     private let session: URLSession
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
+    private let accessToken: AccessTokenProvider
 
-    public init(baseURL: String, session: URLSession = .shared) {
+    public init(baseURL: String, session: URLSession = .shared, accessToken: @escaping AccessTokenProvider) {
         self.baseURL = URL(string: baseURL)!
         self.session = session
+        self.accessToken = accessToken
 
         decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -19,7 +26,7 @@ public actor APIClient {
     }
 
     private func addAuthorizationHeader(to request: inout URLRequest) async throws {
-        if let token = try await Authentication.shared.getAccessToken() {
+        if let token = try await accessToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
     }
@@ -204,6 +211,14 @@ public actor APIClient {
         return try decoder.decode(type, from: data)
     }
 }
+
+#if os(iOS)
+    public extension APIClient {
+        init(baseURL: String, session: URLSession = .shared) {
+            self.init(baseURL: baseURL, session: session) { try await Authentication.shared.getAccessToken() }
+        }
+    }
+#endif
 
 public enum APIError: LocalizedError {
     case invalidURL

@@ -12,6 +12,13 @@
   "testTargets": [
     {
       "target": {
+        "containerPath": "container:Packages/Models",
+        "identifier": "ModelsTests",
+        "name": "ModelsTests"
+      }
+    },
+    {
+      "target": {
         "containerPath": "container:Packages/Environment",
         "identifier": "EnvironmentTests",
         "name": "EnvironmentTests"

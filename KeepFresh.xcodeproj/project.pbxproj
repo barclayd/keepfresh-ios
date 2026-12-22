@@ -32,6 +32,20 @@
 		4EF5AD212EBD1CE900F8E400 /* Network in Frameworks */ = {isa = PBXBuildFile; productRef = 4EF5AD202EBD1CE900F8E400 /* Network */; };
 		4EF5AD232EBD208500F8E400 /* Models in Frameworks */ = {isa = PBXBuildFile; productRef = 4EF5AD222EBD208500F8E400 /* Models */; };
 		4EF5AD372EBF786E00F8E400 /* Notifications in Frameworks */ = {isa = PBXBuildFile; productRef = 4EF5AD362EBF786E00F8E400 /* Notifications */; };
+		4EAA0A182F0B3C5000A1B2C3 /* WatchSync in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A192F0B3C5000A1B2C3 /* WatchSync */; };
+		4EAA0A1A2F0B3C5000A1B2C3 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A1B2F0B3C5000A1B2C3 /* DesignSystem */; };
+		4EAA0A1C2F0B3C5000A1B2C3 /* Network in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A1D2F0B3C5000A1B2C3 /* Network */; };
+		4EAA0A1E2F0B3C5000A1B2C3 /* WatchKitchen in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A1F2F0B3C5000A1B2C3 /* WatchKitchen */; };
+		4EAA0A202F0B3C5000A1B2C3 /* WatchSync in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A212F0B3C5000A1B2C3 /* WatchSync */; };
+		4EAA0A222F0B3C5000A1B2C3 /* WatchUI in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A232F0B3C5000A1B2C3 /* WatchUI */; };
+		4EAA0A242F0B3C5000A1B2C3 /* WatchKitchen in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A252F0B3C5000A1B2C3 /* WatchKitchen */; };
+		4EAA0A262F0B3C5000A1B2C3 /* WatchUI in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A272F0B3C5000A1B2C3 /* WatchUI */; };
+		4EAA0A282F0B3C5000A1B2C3 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A292F0B3C5000A1B2C3 /* DesignSystem */; };
+		4EAA0A2A2F0B3C5000A1B2C3 /* Models in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A2B2F0B3C5000A1B2C3 /* Models */; };
+		4EAA0A2C2F0B3C5000A1B2C3 /* Extensions in Frameworks */ = {isa = PBXBuildFile; productRef = 4EAA0A2D2F0B3C5000A1B2C3 /* Extensions */; };
+		4EAA0A2E2F0B3C5000A1B2C3 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4E7AEB842E9D82DB00BE4A5E /* AppIcon.icon */; };
+		4EAA0A2F2F0B3C5000A1B2C3 /* KeepFreshWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 4EAA0A112F0B3C5000A1B2C3 /* KeepFreshWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4EAA0A302F0B3C5000A1B2C3 /* KeepFreshWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4EAA0A122F0B3C5000A1B2C3 /* KeepFreshWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,6 +63,20 @@
 			remoteGlobalIDString = 4EF5AD122EBD1C8E00F8E400;
 			remoteInfo = NotificationServiceExtension;
 		};
+		4EAA0A342F0B3C5000A1B2C3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F21421B2CE9DAA1004167D7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4EAA0A352F0B3C5000A1B2C3;
+			remoteInfo = KeepFreshWatch;
+		};
+		4EAA0A3D2F0B3C5000A1B2C3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F21421B2CE9DAA1004167D7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4EAA0A152F0B3C5000A1B2C3;
+			remoteInfo = KeepFreshWatchWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -60,6 +88,28 @@
 			files = (
 				4EF5AD1A2EBD1C8E00F8E400 /* NotificationServiceExtension.appex in Embed Foundation Extensions */,
 				4E949BBC2EFC040D00FBEE26 /* ShoppingLiveActivityExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4EAA0A312F0B3C5000A1B2C3 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				4EAA0A2F2F0B3C5000A1B2C3 /* KeepFreshWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4EAA0A332F0B3C5000A1B2C3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4EAA0A302F0B3C5000A1B2C3 /* KeepFreshWatchWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -87,6 +137,9 @@
 		9F2142232CE9DAA1004167D7 /* KeepFresh.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeepFresh.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FAEE3A72CF0994400F86CDC /* Features */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = Features; path = Packages/Features; sourceTree = "<group>"; };
 		9FAEE3B72CF099E600F86CDC /* PackageTests.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = PackageTests.xctestplan; sourceTree = "<group>"; };
+		4EAA0A112F0B3C5000A1B2C3 /* KeepFreshWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeepFreshWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4EAA0A122F0B3C5000A1B2C3 /* KeepFreshWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KeepFreshWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4EAA0A132F0B3C5000A1B2C3 /* Watch */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = Watch; path = Packages/Watch; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -103,6 +156,13 @@
 				Info.plist,
 			);
 			target = 4EF5AD122EBD1C8E00F8E400 /* NotificationServiceExtension */;
+		};
+		4EAA0A142F0B3C5000A1B2C3 /* Exceptions for "WatchWidgets" folder in "KeepFreshWatchWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 4EAA0A152F0B3C5000A1B2C3 /* KeepFreshWatchWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -126,6 +186,19 @@
 		9F2142252CE9DAA1004167D7 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = App;
+			sourceTree = "<group>";
+		};
+		4EAA0A162F0B3C5000A1B2C3 /* WatchApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchApp;
+			sourceTree = "<group>";
+		};
+		4EAA0A172F0B3C5000A1B2C3 /* WatchWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4EAA0A142F0B3C5000A1B2C3 /* Exceptions for "WatchWidgets" folder in "KeepFreshWatchWidgets" target */,
+			);
+			path = WatchWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -162,6 +235,7 @@
 				4EF1853B2D14E70900961F35 /* SearchUI in Frameworks */,
 				4E747FBA2D19F66900DDCE17 /* DesignSystem in Frameworks */,
 				4E5B218F2EEDE63D0027A88A /* Utils in Frameworks */,
+				4EAA0A182F0B3C5000A1B2C3 /* WatchSync in Frameworks */,
 				4EF5AD0E2EBC0C1600F8E400 /* Notifications in Frameworks */,
 				4EF223CF2E874ECA00A93567 /* Environment in Frameworks */,
 				4EAF44BE2E8B3CFE000B5A6B /* Intelligence in Frameworks */,
@@ -171,6 +245,30 @@
 				4EEEBA7D2E8076900049511B /* Router in Frameworks */,
 				4E9A8B7D2D9A8B7C0012CDF0 /* ShoppingUI in Frameworks */,
 				4E9A8B7F2D9A8B8C0012CDF1 /* SharedUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4EAA0A372F0B3C5000A1B2C3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4EAA0A1A2F0B3C5000A1B2C3 /* DesignSystem in Frameworks */,
+				4EAA0A1C2F0B3C5000A1B2C3 /* Network in Frameworks */,
+				4EAA0A1E2F0B3C5000A1B2C3 /* WatchKitchen in Frameworks */,
+				4EAA0A202F0B3C5000A1B2C3 /* WatchSync in Frameworks */,
+				4EAA0A222F0B3C5000A1B2C3 /* WatchUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4EAA0A3F2F0B3C5000A1B2C3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4EAA0A242F0B3C5000A1B2C3 /* WatchKitchen in Frameworks */,
+				4EAA0A262F0B3C5000A1B2C3 /* WatchUI in Frameworks */,
+				4EAA0A282F0B3C5000A1B2C3 /* DesignSystem in Frameworks */,
+				4EAA0A2A2F0B3C5000A1B2C3 /* Models in Frameworks */,
+				4EAA0A2C2F0B3C5000A1B2C3 /* Extensions in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -196,8 +294,11 @@
 				4EEEBA722E8063B70049511B /* Network */,
 				4EF5AD0C2EBC066D00F8E400 /* Notifications */,
 				9FAEE3A72CF0994400F86CDC /* Features */,
+				4EAA0A132F0B3C5000A1B2C3 /* Watch */,
 				4EF5AD142EBD1C8E00F8E400 /* NotificationServiceExtension */,
 				4E949BAC2EFC040C00FBEE26 /* ShoppingLiveActivity */,
+				4EAA0A162F0B3C5000A1B2C3 /* WatchApp */,
+				4EAA0A172F0B3C5000A1B2C3 /* WatchWidgets */,
 				9FAEE3B82CF09BB400F86CDC /* Frameworks */,
 				9F2142242CE9DAA1004167D7 /* Products */,
 			);
@@ -209,6 +310,8 @@
 				9F2142232CE9DAA1004167D7 /* KeepFresh.app */,
 				4EF5AD132EBD1C8E00F8E400 /* NotificationServiceExtension.appex */,
 				4E949BA72EFC040C00FBEE26 /* ShoppingLiveActivityExtension.appex */,
+				4EAA0A112F0B3C5000A1B2C3 /* KeepFreshWatch.app */,
+				4EAA0A122F0B3C5000A1B2C3 /* KeepFreshWatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -281,12 +384,14 @@
 				9F2142202CE9DAA1004167D7 /* Frameworks */,
 				9F2142212CE9DAA1004167D7 /* Resources */,
 				4EF5AD1F2EBD1C8E00F8E400 /* Embed Foundation Extensions */,
+				4EAA0A312F0B3C5000A1B2C3 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				4EF5AD192EBD1C8E00F8E400 /* PBXTargetDependency */,
 				4E949BBB2EFC040D00FBEE26 /* PBXTargetDependency */,
+				4EAA0A322F0B3C5000A1B2C3 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				9F2142252CE9DAA1004167D7 /* App */,
@@ -309,10 +414,67 @@
 				4E9A8B7C2D9A8B7C0012CDEF /* ShoppingUI */,
 				4E9A8B7E2D9A8B8C0012CDF0 /* SharedUI */,
 				4E5B218E2EEDE63D0027A88A /* Utils */,
+				4EAA0A192F0B3C5000A1B2C3 /* WatchSync */,
 			);
 			productName = IcySky;
 			productReference = 9F2142232CE9DAA1004167D7 /* KeepFresh.app */;
 			productType = "com.apple.product-type.application";
+		};
+		4EAA0A352F0B3C5000A1B2C3 /* KeepFreshWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4EAA0A3A2F0B3C5000A1B2C3 /* Build configuration list for PBXNativeTarget "KeepFreshWatch" */;
+			buildPhases = (
+				4EAA0A362F0B3C5000A1B2C3 /* Sources */,
+				4EAA0A372F0B3C5000A1B2C3 /* Frameworks */,
+				4EAA0A382F0B3C5000A1B2C3 /* Resources */,
+				4EAA0A332F0B3C5000A1B2C3 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4EAA0A392F0B3C5000A1B2C3 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4EAA0A162F0B3C5000A1B2C3 /* WatchApp */,
+			);
+			name = KeepFreshWatch;
+			packageProductDependencies = (
+				4EAA0A1B2F0B3C5000A1B2C3 /* DesignSystem */,
+				4EAA0A1D2F0B3C5000A1B2C3 /* Network */,
+				4EAA0A1F2F0B3C5000A1B2C3 /* WatchKitchen */,
+				4EAA0A212F0B3C5000A1B2C3 /* WatchSync */,
+				4EAA0A232F0B3C5000A1B2C3 /* WatchUI */,
+			);
+			productName = KeepFreshWatch;
+			productReference = 4EAA0A112F0B3C5000A1B2C3 /* KeepFreshWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4EAA0A152F0B3C5000A1B2C3 /* KeepFreshWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4EAA0A412F0B3C5000A1B2C3 /* Build configuration list for PBXNativeTarget "KeepFreshWatchWidgets" */;
+			buildPhases = (
+				4EAA0A3E2F0B3C5000A1B2C3 /* Sources */,
+				4EAA0A3F2F0B3C5000A1B2C3 /* Frameworks */,
+				4EAA0A402F0B3C5000A1B2C3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4EAA0A172F0B3C5000A1B2C3 /* WatchWidgets */,
+			);
+			name = KeepFreshWatchWidgets;
+			packageProductDependencies = (
+				4EAA0A252F0B3C5000A1B2C3 /* WatchKitchen */,
+				4EAA0A272F0B3C5000A1B2C3 /* WatchUI */,
+				4EAA0A292F0B3C5000A1B2C3 /* DesignSystem */,
+				4EAA0A2B2F0B3C5000A1B2C3 /* Models */,
+				4EAA0A2D2F0B3C5000A1B2C3 /* Extensions */,
+			);
+			productName = KeepFreshWatchWidgets;
+			productReference = 4EAA0A122F0B3C5000A1B2C3 /* KeepFreshWatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -324,6 +486,12 @@
 				LastSwiftUpdateCheck = 2620;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
+					4EAA0A352F0B3C5000A1B2C3 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					4EAA0A152F0B3C5000A1B2C3 = {
+						CreatedOnToolsVersion = 27.3;
+					};
 					4E949BA62EFC040C00FBEE26 = {
 						CreatedOnToolsVersion = 26.2;
 					};
@@ -356,6 +524,8 @@
 				9F2142222CE9DAA1004167D7 /* KeepFresh */,
 				4EF5AD122EBD1C8E00F8E400 /* NotificationServiceExtension */,
 				4E949BA62EFC040C00FBEE26 /* ShoppingLiveActivityExtension */,
+				4EAA0A352F0B3C5000A1B2C3 /* KeepFreshWatch */,
+				4EAA0A152F0B3C5000A1B2C3 /* KeepFreshWatchWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -383,6 +553,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4EAA0A382F0B3C5000A1B2C3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4EAA0A2E2F0B3C5000A1B2C3 /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4EAA0A402F0B3C5000A1B2C3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -407,6 +592,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4EAA0A362F0B3C5000A1B2C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4EAA0A3E2F0B3C5000A1B2C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -419,6 +618,16 @@
 			isa = PBXTargetDependency;
 			target = 4EF5AD122EBD1C8E00F8E400 /* NotificationServiceExtension */;
 			targetProxy = 4EF5AD182EBD1C8E00F8E400 /* PBXContainerItemProxy */;
+		};
+		4EAA0A322F0B3C5000A1B2C3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4EAA0A352F0B3C5000A1B2C3 /* KeepFreshWatch */;
+			targetProxy = 4EAA0A342F0B3C5000A1B2C3 /* PBXContainerItemProxy */;
+		};
+		4EAA0A392F0B3C5000A1B2C3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4EAA0A152F0B3C5000A1B2C3 /* KeepFreshWatchWidgets */;
+			targetProxy = 4EAA0A3D2F0B3C5000A1B2C3 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -769,6 +978,130 @@
 			};
 			name = Release;
 		};
+		4EAA0A3B2F0B3C5000A1B2C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = WatchApp/WatchApp.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = KeepFresh;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.danbarclay.keepfresh;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.4.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.danbarclay.keepfresh.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		4EAA0A3C2F0B3C5000A1B2C3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = WatchApp/WatchApp.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = KeepFresh;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.danbarclay.keepfresh;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.4.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.danbarclay.keepfresh.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		4EAA0A422F0B3C5000A1B2C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = WatchWidgets/WatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = KeepFresh;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.danbarclay.keepfresh.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		4EAA0A432F0B3C5000A1B2C3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = WatchWidgets/WatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = KeepFresh;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.danbarclay.keepfresh.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -804,6 +1137,24 @@
 			buildConfigurations = (
 				9F2142492CE9DAA3004167D7 /* Debug */,
 				9F21424A2CE9DAA3004167D7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4EAA0A3A2F0B3C5000A1B2C3 /* Build configuration list for PBXNativeTarget "KeepFreshWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4EAA0A3B2F0B3C5000A1B2C3 /* Debug */,
+				4EAA0A3C2F0B3C5000A1B2C3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4EAA0A412F0B3C5000A1B2C3 /* Build configuration list for PBXNativeTarget "KeepFreshWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4EAA0A422F0B3C5000A1B2C3 /* Debug */,
+				4EAA0A432F0B3C5000A1B2C3 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -901,6 +1252,50 @@
 		4EF5AD362EBF786E00F8E400 /* Notifications */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Notifications;
+		};
+		4EAA0A192F0B3C5000A1B2C3 /* WatchSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WatchSync;
+		};
+		4EAA0A1B2F0B3C5000A1B2C3 /* DesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DesignSystem;
+		};
+		4EAA0A1D2F0B3C5000A1B2C3 /* Network */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Network;
+		};
+		4EAA0A1F2F0B3C5000A1B2C3 /* WatchKitchen */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WatchKitchen;
+		};
+		4EAA0A212F0B3C5000A1B2C3 /* WatchSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WatchSync;
+		};
+		4EAA0A232F0B3C5000A1B2C3 /* WatchUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WatchUI;
+		};
+		4EAA0A252F0B3C5000A1B2C3 /* WatchKitchen */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WatchKitchen;
+		};
+		4EAA0A272F0B3C5000A1B2C3 /* WatchUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WatchUI;
+		};
+		4EAA0A292F0B3C5000A1B2C3 /* DesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DesignSystem;
+		};
+		4EAA0A2B2F0B3C5000A1B2C3 /* Models */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Models;
+		};
+		4EAA0A2D2F0B3C5000A1B2C3 /* Extensions */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Extensions;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
