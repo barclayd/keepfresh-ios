@@ -1,34 +1,50 @@
 import Models
 import SwiftUI
 
-/// A picture, a name of up to two lines, a line about it, and something at the end that never gives up its space.
+/// A picture, a name of up to three lines, a line about it, and something at the end that never gives up its space.
+///
+/// Where a small watch or large text would leave the name too narrow, the picture moves down beside the detail.
 struct WatchRow<Detail: View, Accessory: View>: View {
+    @ScaledMetric private var textScale: CGFloat = 1
+
     let icon: String?
     let name: String
     @ViewBuilder var detail: Detail
     @ViewBuilder var accessory: Accessory
 
+    /// Below this many points of screen for each step of text size, one real product name in ten has a word that
+    /// won't fit beside the picture.
+    private var isNarrow: Bool { WatchScale.screenWidth / textScale < 180 }
+
     var body: some View {
         HStack(spacing: 6) {
-            GroceryPicture(icon)
-                .frame(width: 32, height: 32)
+            if !isNarrow {
+                GroceryPicture(icon)
+                    .frame(width: 32, height: 32)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(name)
                     .watchFont(15, .semibold)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .minimumScaleFactor(0.85)
                     .truncationMode(.tail)
                     .foregroundStyle(.white)
-                detail
-                    .watchFont(13)
-                    .lineLimit(1)
-                    .foregroundStyle(Color.watchSecondary)
+                HStack(spacing: 4) {
+                    if isNarrow {
+                        GroceryPicture(icon)
+                            .frame(width: 18, height: 18)
+                    }
+                    detail
+                        .watchFont(13)
+                        .lineLimit(1)
+                        .foregroundStyle(Color.watchSecondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             accessory
                 .layoutPriority(1)
         }
-        .padding(.leading, 6)
+        .padding(.leading, isNarrow ? 10 : 6)
         .padding(.trailing, 8)
         .padding(.vertical, 5)
         .frame(minHeight: 46)

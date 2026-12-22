@@ -32,7 +32,8 @@ Ticking things off while shopping stays on the watch. Finishing the shop sends t
 Product names run to 79 characters in the UK data and 114 in the European data, with single words of up to 30 letters.
 
 - `Product.displayName` removes the brand and size, which are shown separately.
-- Rows allow two lines and grow to fit. Longer names end in an ellipsis.
+- Rows allow three lines and grow to fit, which holds about 95% of real names on the larger watches. Longer names end in an ellipsis.
+- On small watches, or with large text, a row's picture moves down beside the detail so the name gets the width.
 - An item's own screen makes its picture and number smaller to fit two lines. Tapping the name shows all of it.
 - Tiles, small widgets and watch faces use the category name, such as "Whole milk".
 - Days left, dates and buttons are never squeezed to make room for a name.

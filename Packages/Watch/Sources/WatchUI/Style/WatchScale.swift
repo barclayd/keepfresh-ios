@@ -5,7 +5,8 @@ import WatchKit
 enum WatchScale {
     static let designWidth: CGFloat = 208
 
-    @MainActor static let current = WKInterfaceDevice.current().screenBounds.width / designWidth
+    @MainActor static let screenWidth = WKInterfaceDevice.current().screenBounds.width
+    @MainActor static let current = screenWidth / designWidth
 }
 
 extension Int {
