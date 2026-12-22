@@ -25,51 +25,63 @@ public struct ExpiryNotificationView: View {
     }
 
     public var body: some View {
-        if let item {
-            let left = item.expiryDate.time(.until, from: date)
-            let urgency = item.consumptionUrgency(on: date)
+        VStack(alignment: .leading, spacing: 2) {
+            if let item {
+                let left = item.expiryDate.time(.until, from: date)
 
-            ItemCard(
-                name: item.product.displayName,
-                nameLines: 3,
-                left: left,
-                color: urgency.watchColor,
-                numberSize: 28,
-                pictureSize: Self.pictureSize,
-                isBranded: false) { image }
-                    .modifier(NotificationCard(
-                        colors: urgency.cardColors,
-                        edge: CardEdge(
-                            progress: item.timeLeft(on: date),
-                            color: urgency.watchColor,
-                            cornerRadius: NotificationCard.cornerRadius)))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(item.product.displayName), \(left.spoken)")
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    image.frame(width: 32, height: 32)
-                    Text(title).font(.system(.headline, design: .rounded, weight: .bold))
+                    image
+                    TimeLeftLabel(left, numberSize: 30)
+                        .foregroundStyle(item.consumptionUrgency(on: date).watchColor)
                 }
-                Text(message).font(.system(.footnote, design: .rounded)).foregroundStyle(Color.watchSecondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(left.spoken)
+
+                text(title: item.product.displayName, detail: detail(for: item, left: left))
+            } else {
+                image
+                text(title: title, detail: message)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(NotificationCard(colors: .plainCard))
-            .accessibilityElement(children: .combine)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, -10)
+        .padding(.bottom, -6)
+        .background {
+            // Keeps the text readable when a bright watch face shows through.
+            Color.black.opacity(0.45).ignoresSafeArea()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The sizes watchOS uses in its own notifications.
+    private func text(title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.headline).lineLimit(2)
+            Text(detail).font(.subheadline)
+        }
+    }
+
+    /// "Thursday · Fridge". The day goes without saying when it's today.
+    private func detail(for item: InventoryItem, left: RelativeTime) -> String {
+        let place = item.storageLocation.rawValue
+        guard left.amount != 0 else { return place }
+
+        let isThisWeek = abs(left.totalDays) < 7
+        let day = item.expiryDate.formatted(isThisWeek ? .dateTime.weekday(.wide) : .dateTime.day().month())
+        return "\(day) · \(place)"
     }
 
     @ViewBuilder
     private var image: some View {
         if let picture {
-            Image(decorative: picture, scale: 2).resizable().scaledToFit()
-        } else {
-            AvocadoMark(image: .avocadoMedium).padding(2)
+            Image(decorative: picture, scale: 2)
+                .resizable()
+                .scaledToFit()
+                .frame(width: Self.pictureSize, height: Self.pictureSize)
         }
     }
 
-    /// Small watches need the width for the name.
-    private static let pictureSize: CGFloat = WatchScale.screenWidth < 170 ? 40 : 48
+    private static let pictureSize: CGFloat = 44
     private static let maxPicturePixels = 96
 
     /// Whatever the iPhone attached. It belongs to the system, so it has to be asked for.
@@ -77,32 +89,5 @@ public struct ExpiryNotificationView: View {
         let isScoped = attachment.url.startAccessingSecurityScopedResource()
         defer { if isScoped { attachment.url.stopAccessingSecurityScopedResource() } }
         return GroceryPictures.picture(at: attachment.url, maxPixels: maxPicturePixels)
-    }
-}
-
-/// Fills the panel watchOS puts a notification in, which starts with wide margins and a grey background.
-private struct NotificationCard: ViewModifier {
-    static let cornerRadius: CGFloat = 20
-
-    let colors: [Color]
-    var edge: CardEdge?
-
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, -6)
-            .background {
-                GeometryReader { panel in
-                    let margins = panel.safeAreaInsets
-
-                    // The margins at the sides also cover the gap between the panel and the screen.
-                    edge
-                        .padding(.top, 1 - margins.top)
-                        .padding(.bottom, 1 - margins.bottom)
-                        .padding(.horizontal, margins.leading * -0.5)
-                }
-            }
-            .background { CardBackground(colors: colors).ignoresSafeArea() }
     }
 }

@@ -3,70 +3,65 @@ import Models
 import SwiftUI
 import WidgetKit
 
-/// Something to use soon, big enough to read at a glance. Shared by the Smart Stack and notifications.
+/// Something to use soon in the Smart Stack, big enough to read at a glance.
 public struct ItemCard<Picture: View>: View {
     private let name: String
-    private let nameLines: Int
     private let left: RelativeTime
     private let color: Color
-    private let numberSize: CGFloat
-    private let pictureSize: CGFloat
-    private let isBranded: Bool
     private let picture: Picture
 
-    /// Leave out the branding where the app's icon is already on screen.
-    public init(
-        name: String,
-        nameLines: Int = 2,
-        left: RelativeTime,
-        color: Color,
-        numberSize: CGFloat = 24,
-        pictureSize: CGFloat = 65,
-        isBranded: Bool = true,
-        @ViewBuilder picture: () -> Picture)
-    {
+    public init(name: String, left: RelativeTime, color: Color, @ViewBuilder picture: () -> Picture) {
         self.name = name
-        self.nameLines = nameLines
         self.left = left
         self.color = color
-        self.numberSize = numberSize
-        self.pictureSize = pictureSize
-        self.isBranded = isBranded
         self.picture = picture()
     }
 
     public var body: some View {
         HStack(spacing: 8) {
-            picture.frame(maxWidth: pictureSize, maxHeight: pictureSize)
+            picture.frame(maxWidth: 65, maxHeight: 65)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(name)
                     .font(.system(.headline, design: .rounded, weight: .bold))
-                    .lineLimit(nameLines)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if left.amount == 0 {
-                        Text("Today").font(.shrikhand(numberSize * 0.875))
-                    } else {
-                        Text(abs(left.amount), format: .number).font(.shrikhand(numberSize))
-                        Text(left.caption).font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    }
-                }
-                .foregroundStyle(color)
-                .widgetAccentable()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .layoutPriority(1)
+                TimeLeftLabel(left, numberSize: 24)
+                    .foregroundStyle(color)
+                    .widgetAccentable()
+                    .layoutPriority(1)
 
-                if isBranded {
-                    ViewThatFits(in: .vertical) {
-                        BrandLine()
-                        EmptyView()
-                    }
+                ViewThatFits(in: .vertical) {
+                    BrandLine()
+                    EmptyView()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// "2 days left", with the number big enough to read at a glance.
+struct TimeLeftLabel: View {
+    private let left: RelativeTime
+    private let numberSize: CGFloat
+
+    init(_ left: RelativeTime, numberSize: CGFloat) {
+        self.left = left
+        self.numberSize = numberSize
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if left.amount == 0 {
+                Text("Today").font(.shrikhand(numberSize * 0.875))
+            } else {
+                Text(abs(left.amount), format: .number).font(.shrikhand(numberSize))
+                Text(left.caption).font(.system(.subheadline, design: .rounded, weight: .semibold))
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 }
 
