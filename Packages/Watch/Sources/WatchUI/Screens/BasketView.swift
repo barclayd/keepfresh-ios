@@ -111,7 +111,13 @@ struct BasketDateView: View {
         var body: some View {
             let color = ConsumptionUrgency(expiringOn: date).watchColor
 
-            AdjusterCanvas(value: $days, range: 0...730, step: 1) {
+            AdjusterCanvas(
+                value: $days,
+                range: 0...730,
+                step: 1,
+                spokenLabel: "Use by",
+                spokenValue: date.formatted(date: .complete, time: .omitted))
+            {
                 Text(item.watchName)
                     .foregroundStyle(.white)
             } number: {
@@ -138,7 +144,6 @@ struct BasketDateView: View {
                 .buttonStyle(.pillOpen)
             }
             .overlay { EdgeRing(progress: 1, color: color.opacity(0.6)) }
-            .accessibilityValue(date.formatted(date: .complete, time: .omitted))
         }
     }
 }
@@ -166,6 +171,7 @@ private struct ShopAddedView: View {
                 .frame(width: 64.scaled, height: 64.scaled)
                 .background(Color.watchGood, in: .circle)
                 .scaleEffect(hasAppeared ? 1 : 0.4)
+                .accessibilityHidden(true)
             Text("\(items.count) added")
                 .font(.shrikhand(28.scaled))
                 .foregroundStyle(Color.watchGood)

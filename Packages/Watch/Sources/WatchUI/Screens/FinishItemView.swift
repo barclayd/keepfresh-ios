@@ -26,7 +26,13 @@ struct FinishItemView: View {
     private var question: some View {
         let color: Color = percentage == 0 ? .watchGood : .watchWaste
 
-        return AdjusterCanvas(value: $waste, range: 0...100, step: 5) {
+        return AdjusterCanvas(
+            value: $waste,
+            range: 0...100,
+            step: 5,
+            spokenLabel: "Waste",
+            spokenValue: "\(percentage) percent")
+        {
             Text("How much is left?").lineLimit(1)
         } number: {
             Text(percentage, format: .number)
@@ -35,7 +41,9 @@ struct FinishItemView: View {
                 .contentTransition(.numericText(value: Double(percentage)))
         } caption: {
             HStack(spacing: 4) {
-                Image(systemName: "sparkle").foregroundStyle(Color.watchSparkle)
+                Image(systemName: "sparkle")
+                    .foregroundStyle(Color.watchSparkle)
+                    .accessibilityHidden(true)
                 Text("% waste")
             }
         } buttons: {
@@ -50,7 +58,6 @@ struct FinishItemView: View {
         }
         .overlay { EdgeRing(progress: max(waste / 100, 0.02), color: color) }
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: hasFinished)
-        .accessibilityValue("\(percentage) percent waste of \(item.product.displayName)")
     }
 
     private func finish() {
