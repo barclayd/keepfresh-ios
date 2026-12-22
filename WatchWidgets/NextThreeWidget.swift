@@ -18,6 +18,7 @@ struct NextThreeWidget: Widget {
         .configurationDisplayName("Next three")
         .description("The next three things to eat.")
         .supportedFamilies([.accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -48,6 +49,7 @@ private struct NextThreeView: View {
                     }
                 }
             }
+            .cardMargins()
             .containerBackground(for: .widget) {
                 CardBackground(colors: [Color(watch: 0x25506F), Color(watch: 0x13293B)])
             }

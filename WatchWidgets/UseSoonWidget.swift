@@ -17,6 +17,7 @@ struct UseSoonWidget: Widget {
         .configurationDisplayName("Use soon")
         .description("The next thing to eat, and how long it has left.")
         .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryCorner, .accessoryInline])
+        .contentMarginsDisabled()
     }
 }
 
@@ -53,6 +54,7 @@ private struct UseSoonView: View {
                         .containerBackground(.clear, for: .widget)
                 default:
                     UseSoonCard(item: item, left: left, color: color)
+                        .cardMargins(vertical: 8)
                         .containerBackground(for: .widget) {
                             CardBackground(
                                 colors: item.consumptionUrgency(on: entry.date).cardColors,
@@ -78,7 +80,7 @@ private struct UseSoonCard: View {
     var body: some View {
         HStack(spacing: 8) {
             WidgetPicture(icon: item.product.category.icon)
-                .frame(maxWidth: 58, maxHeight: 58)
+                .frame(maxWidth: 65, maxHeight: 65)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.product.category.name)

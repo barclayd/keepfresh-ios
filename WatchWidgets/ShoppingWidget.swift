@@ -17,6 +17,7 @@ struct ShoppingWidget: Widget {
         .configurationDisplayName("Shopping")
         .description("What's left to buy. Tick things off while you shop.")
         .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryCorner, .accessoryInline])
+        .contentMarginsDisabled()
     }
 }
 
@@ -29,6 +30,7 @@ struct ShoppingNowWidget: Widget {
         .configurationDisplayName("Shopping now")
         .description("The next thing to pick up while you shop.")
         .associatedKind(WidgetKind.shopping)
+        .contentMarginsDisabled()
     }
 }
 
@@ -120,7 +122,7 @@ private struct ToBuyCard: View {
                 Image(systemName: "cart").widgetAccentable()
                 Text("\(items.count) to buy")
                 Spacer(minLength: 0)
-                AvocadoMark().frame(width: 15, height: 15)
+                AvocadoMark().frame(width: 19, height: 19)
             }
             .font(.system(.headline, design: .rounded, weight: .bold))
 
@@ -135,6 +137,7 @@ private struct ToBuyCard: View {
             }
         }
         .foregroundStyle(.white)
+        .cardMargins()
         .containerBackground(for: .widget) {
             CardBackground(colors: [Color(watch: 0x1F5A98), Color(watch: 0x123357)])
         }
@@ -184,6 +187,7 @@ private struct NextToBuyCard: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Put \(item.watchName) in basket")
         }
+        .cardMargins(vertical: 8)
         .containerBackground(for: .widget) {
             CardBackground(
                 colors: [Color(watch: 0x2C4C6B), Color(watch: 0x15222E)],

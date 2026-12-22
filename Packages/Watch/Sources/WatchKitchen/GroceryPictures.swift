@@ -19,9 +19,10 @@ public actor GroceryPictures {
         self.download = download
     }
 
-    /// What's already on disk, without asking the network.
-    public static func saved(_ icon: String, in folder: URL) -> CGImage? {
-        image(at: url(for: icon, in: folder.appending(path: "Pictures")))
+    /// What's already on disk, shrunk to `maxPixels` and without asking the network.
+    public static func saved(_ icon: String, in folder: URL, maxPixels: Int) -> CGImage? {
+        let url = url(for: icon, in: folder.appending(path: "Pictures"))
+        return CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { shrink($0, to: maxPixels) }
     }
 
     public func picture(for icon: String) async -> CGImage? {
@@ -38,7 +39,9 @@ public actor GroceryPictures {
 
     private func fetch(_ icon: String, savingTo url: URL) async -> CGImage? {
         do {
-            guard let data = try await download(icon), let image = Self.shrink(data) else {
+            guard let data = try await download(icon), let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let image = Self.shrink(source, to: Self.maxPixels)
+            else {
                 missing.insert(icon)
                 return nil
             }
@@ -66,9 +69,8 @@ public actor GroceryPictures {
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
-    private static func shrink(_ data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+    private static func shrink(_ source: CGImageSource, to maxPixels: Int) -> CGImage? {
+        CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixels,
