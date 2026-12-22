@@ -11,7 +11,8 @@ struct AccessTokenStoreTests {
         AccessToken(value: value, expiresAt: now.addingTimeInterval(seconds))
     }
 
-    @Test func `reuses a token that is still good`() async throws {
+    @Test("Reuses a token that is still good")
+    func reusesATokenThatIsStillGood() async throws {
         let phone = FakePhone([token("one"), token("two")])
         let store = AccessTokenStore(storage: MemoryStorage(), now: { now }, fetch: phone.fetch)
 
@@ -20,7 +21,8 @@ struct AccessTokenStoreTests {
         #expect(phone.requests == 1)
     }
 
-    @Test func `asks again when the token is about to expire`() async throws {
+    @Test("Asks again when the token is about to expire")
+    func asksAgainWhenTheTokenIsAboutToExpire() async throws {
         let storage = MemoryStorage(token("old", lasting: 30))
         let store = AccessTokenStore(storage: storage, now: { now }, fetch: FakePhone([token("new")]).fetch)
 
@@ -28,7 +30,8 @@ struct AccessTokenStoreTests {
         #expect(storage.load()?.value == "new")
     }
 
-    @Test func `starts with the token saved last time`() async throws {
+    @Test("Starts with the token saved last time")
+    func startsWithTheTokenSavedLastTime() async throws {
         let phone = FakePhone([])
         let store = AccessTokenStore(storage: MemoryStorage(token("saved")), now: { now }, fetch: phone.fetch)
 
@@ -36,7 +39,8 @@ struct AccessTokenStoreTests {
         #expect(phone.requests == 0)
     }
 
-    @Test func `shares one request between callers`() async throws {
+    @Test("Shares one request between callers")
+    func sharesOneRequestBetweenCallers() async throws {
         let phone = FakePhone([token("one"), token("two")], delay: .milliseconds(50))
         let store = AccessTokenStore(storage: MemoryStorage(), now: { now }, fetch: phone.fetch)
 
@@ -46,7 +50,8 @@ struct AccessTokenStoreTests {
         #expect(phone.requests == 1)
     }
 
-    @Test func `forgets a token the server turned down`() async throws {
+    @Test("Forgets a token the server turned down")
+    func forgetsATokenTheServerTurnedDown() async throws {
         let storage = MemoryStorage(token("rejected"))
         let store = AccessTokenStore(storage: storage, now: { now }, fetch: FakePhone([token("fresh")]).fetch)
 
@@ -55,7 +60,8 @@ struct AccessTokenStoreTests {
         #expect(try await store.current() == "fresh")
     }
 
-    @Test func `can try again after the phone was out of reach`() async throws {
+    @Test("Can try again after the phone was out of reach")
+    func canTryAgainAfterThePhoneWasOutOfReach() async throws {
         let phone = FakePhone([token("one")], failures: 1)
         let store = AccessTokenStore(storage: MemoryStorage(), now: { now }, fetch: phone.fetch)
 

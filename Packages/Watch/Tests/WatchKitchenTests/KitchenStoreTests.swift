@@ -12,7 +12,8 @@ struct KitchenStoreTests {
         KitchenStore(api: server, file: file, didSend: didSend)
     }
 
-    @Test func `shows what the server has, soonest first`() async {
+    @Test("Shows what the server has, soonest first")
+    func showsWhatTheServerHasSoonestFirst() async {
         let store = store(FakeServer(inventory: [.sample(1, "Peas", days: 90), .sample(2, "Milk", days: 1)]))
         await store.refresh()
 
@@ -20,7 +21,8 @@ struct KitchenStoreTests {
         #expect(store.kitchen.inventory.map(\.id) == [2, 1])
     }
 
-    @Test func `keeps the last kitchen when the phone is out of reach`() async {
+    @Test("Keeps the last kitchen when the phone is out of reach")
+    func keepsTheLastKitchenWhenThePhoneIsOutOfReach() async {
         let server = FakeServer(inventory: [.sample(1, "Milk")])
         await store(server).refresh()
         server[\.connection] = .noPhone
@@ -31,7 +33,8 @@ struct KitchenStoreTests {
         #expect(reopened.kitchen.inventory.map(\.id) == [1])
     }
 
-    @Test func `finishes an item offline, then tells the server once`() async {
+    @Test("Finishes an item offline, then tells the server once")
+    func finishesAnItemOfflineThenTellsTheServerOnce() async {
         let milk = InventoryItem.sample(1, "Milk")
         let server = FakeServer(inventory: [milk])
         let store = store(server)
@@ -55,7 +58,8 @@ struct KitchenStoreTests {
         #expect(reopened.kitchen.outbox.isEmpty)
     }
 
-    @Test func `a change made mid-refresh isn't undone by it`() async {
+    @Test("A change made mid-refresh isn't undone by it")
+    func aChangeMadeMidRefreshIsntUndoneByIt() async {
         let milk = InventoryItem.sample(1, "Milk")
         let store = store(FakeServer(inventory: [milk]))
         await store.refresh()
@@ -65,7 +69,8 @@ struct KitchenStoreTests {
         #expect(!store.kitchen.outbox.isEmpty)
     }
 
-    @Test func `the basket survives a refresh`() async {
+    @Test("The basket survives a refresh")
+    func theBasketSurvivesARefresh() async {
         let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread", place: .pantry)])
         let store = store(server)
         await store.refresh()
@@ -76,7 +81,8 @@ struct KitchenStoreTests {
         #expect(store.kitchen.leftToBuy.map(\.id) == [2])
     }
 
-    @Test func `walks the shop pantry, fridge, freezer, then the rest`() async {
+    @Test("Walks the shop pantry, fridge, freezer, then the rest")
+    func walksTheShopPantryFridgeFreezerThenTheRest() async {
         let store = store(FakeServer(shopping: [
             .sample(1, "Kitchen roll", place: nil, isProduct: false),
             .sample(2, "Peas", place: .freezer),
@@ -87,7 +93,8 @@ struct KitchenStoreTests {
         #expect(store.kitchen.shoppingRoute.map(\.id) == [4, 3, 2, 1])
     }
 
-    @Test func `finishing a shop only takes what is in the basket`() async {
+    @Test("Finishing a shop only takes what is in the basket")
+    func finishingAShopOnlyTakesWhatIsInTheBasket() async {
         let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread")])
         var timesSent = 0
         let store = store(server) { timesSent += 1 }
@@ -103,7 +110,8 @@ struct KitchenStoreTests {
         #expect(timesSent == 1)
     }
 
-    @Test func `a lost reply doesn't buy everything twice`() async {
+    @Test("A lost reply doesn't buy everything twice")
+    func aLostReplyDoesntBuyEverythingTwice() async {
         let server = FakeServer(shopping: [.sample(1, "Milk")])
         let store = store(server)
         await store.refresh()
@@ -119,7 +127,8 @@ struct KitchenStoreTests {
         #expect(store.kitchen.inventory.map(\.id) == [1001])
     }
 
-    @Test func `a lost reply doesn't add to the list twice`() async {
+    @Test("A lost reply doesn't add to the list twice")
+    func aLostReplyDoesntAddToTheListTwice() async {
         let server = FakeServer()
         let store = store(server)
         server[\.connection] = .dropsReplies
@@ -132,7 +141,8 @@ struct KitchenStoreTests {
         #expect(store.kitchen.shopping.map(\.id) == server[\.shopping].map(\.id))
     }
 
-    @Test func `something added offline can be bought before it is sent`() async {
+    @Test("Something added offline can be bought before it is sent")
+    func somethingAddedOfflineCanBeBoughtBeforeItIsSent() async {
         let server = FakeServer()
         let store = store(server)
         server[\.connection] = .offline
@@ -148,7 +158,8 @@ struct KitchenStoreTests {
         #expect(store.kitchen.inventory.count == 1)
     }
 
-    @Test func `a refused change is dropped and put right`() async {
+    @Test("A refused change is dropped and put right")
+    func aRefusedChangeIsDroppedAndPutRight() async {
         let milk = InventoryItem.sample(1, "Milk")
         let server = FakeServer(inventory: [milk])
         let store = store(server)
