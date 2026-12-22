@@ -23,7 +23,11 @@ With no token and no saved kitchen, the watch says to open KeepFresh on the iPho
 
 ## Without a connection
 
-The kitchen is one JSON file in the watch's app group, with artwork beside it. The app and widgets both read it, so everything can be browsed offline. Opening, finishing and list changes show at once, wait in an outbox, and are sent in order when there's a connection. If the server refuses one, the watch fetches the kitchen again and says so.
+The kitchen is one JSON file in the watch's app group, with artwork beside it. The app and widgets both read it, so everything can be browsed offline. Opening, finishing and list changes show at once, wait in an outbox, and are sent in order when there's a connection. If the server refuses one, the watch fetches the kitchen again and says so. If it keeps failing on one for an hour while everything else works, that change is dropped the same way, so it can't hold up the rest.
+
+Only the app saves that file. Ticking something off from a widget leaves a small note beside it, which the app collects when it next opens or refreshes, so neither can overwrite the other.
+
+After the app closes it asks to refresh in the background, every hour, or every 15 minutes while something is waiting to be sent. That needs an access token that still works, because the watch can't always reach the iPhone from the background.
 
 Ticking things off while shopping stays on the watch. Finishing the shop sends the whole basket in one request.
 
