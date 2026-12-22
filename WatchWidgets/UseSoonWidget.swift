@@ -35,14 +35,8 @@ private struct UseSoonView: View {
             Group {
                 switch family {
                 case .accessoryCircular:
-                    Gauge(value: timeLeft) {
-                        Text(left.shortLabel).foregroundStyle(color)
-                    } currentValueLabel: {
-                        WidgetPicture(icon: item.product.category.icon)
-                    }
-                    .gaugeStyle(.accessoryCircular)
-                    .tint(color)
-                    .containerBackground(.clear, for: .widget)
+                    TimeLeftRing(icon: item.product.category.icon, label: left.shortLabel, timeLeft: timeLeft, color: color)
+                        .containerBackground(.clear, for: .widget)
                 case .accessoryCorner:
                     WidgetPicture(icon: item.product.category.icon)
                         .widgetLabel {
@@ -69,6 +63,45 @@ private struct UseSoonView: View {
             NothingLeftView(kitchen: entry.kitchen, family: family)
                 .widgetURL(KitchenLink.today.url)
         }
+    }
+}
+
+/// An open ring that empties as the days go. The system gauge only moves a dot along a full ring.
+private struct TimeLeftRing: View {
+    let icon: String?
+    let label: String
+    let timeLeft: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = min(proxy.size.width, proxy.size.height)
+
+            ZStack {
+                ring(to: 1, size: size).opacity(0.25)
+                ring(to: timeLeft, size: size).widgetAccentable()
+                WidgetPicture(icon: icon)
+                    .frame(width: size * 0.6, height: size * 0.6)
+                    .offset(y: size * -0.09)
+                Text(label)
+                    .font(.system(size: size * 0.3, weight: .bold, design: .rounded))
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: size * 0.5)
+                    .offset(y: size * 0.37)
+                    .widgetAccentable()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func ring(to amount: Double, size: CGFloat) -> some View {
+        Circle()
+            .trim(from: 0, to: 0.75 * min(max(amount, 0), 1))
+            .stroke(color, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
+            .rotationEffect(.degrees(135))
+            .padding(size * 0.045)
     }
 }
 
