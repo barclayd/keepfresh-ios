@@ -5,6 +5,7 @@ import Models
 public struct PendingChange: Codable, Sendable, Identifiable {
     public enum Action: Codable, Sendable {
         case updateInventory(id: Int, request: UpdateInventoryItemRequest)
+        case addInventory(temporaryID: Int, categoryID: Int, request: AddInventoryItemRequest)
         case addShopping(temporaryID: Int, request: AddShoppingItemRequest)
         case removeShopping(id: Int)
         /// For things with nowhere to live in the kitchen, such as kitchen roll.
@@ -20,6 +21,8 @@ public struct PendingChange: Codable, Sendable, Identifiable {
     /// What was on the shopping list before the first attempt. Once it's set, the server may have acted
     /// on this change without us hearing back, so anything that adds something has to check first.
     var listBefore: Set<ShoppingItem.ID>?
+    /// What was in the kitchen before the first attempt, to check the same way.
+    var inventoryBefore: Set<InventoryItem.ID>?
     /// How often the server has failed on this change while everything else worked, and since when.
     private(set) var failures = 0
     private(set) var failingSince: Date?
@@ -36,6 +39,14 @@ public struct PendingChange: Codable, Sendable, Identifiable {
 
     func addsShoppingItem(_ id: ShoppingItem.ID) -> Bool {
         if case let .addShopping(temporaryID, _) = action { temporaryID == id } else { false }
+    }
+
+    func addsInventoryItem(_ id: InventoryItem.ID) -> Bool {
+        if case let .addInventory(temporaryID, _, _) = action { temporaryID == id } else { false }
+    }
+
+    func updatesInventoryItem(_ id: InventoryItem.ID) -> Bool {
+        if case let .updateInventory(itemID, _) = action { itemID == id } else { false }
     }
 
     mutating func recordFailure(now: Date = Date()) {
@@ -65,6 +76,13 @@ public struct PendingChange: Codable, Sendable, Identifiable {
         }
     }
 
+    /// The same for food added to the kitchen, which may have been opened, moved or finished since.
+    mutating func replaceInventoryID(_ old: Int, with new: Int) {
+        if case let .updateInventory(id, request) = action, id == old {
+            action = .updateInventory(id: new, request: request)
+        }
+    }
+
     /// This change without a shopping item that never made it to the server, or nil if that was all of it.
     func without(shoppingID: Int) -> PendingChange? {
         switch action {
@@ -76,7 +94,7 @@ public struct PendingChange: Codable, Sendable, Identifiable {
             var change = self
             change.action = .finishShop(request.with(items))
             return change
-        case .updateInventory, .addShopping:
+        case .updateInventory, .addInventory, .addShopping:
             return self
         }
     }

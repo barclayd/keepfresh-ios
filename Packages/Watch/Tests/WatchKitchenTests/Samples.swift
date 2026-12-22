@@ -24,18 +24,46 @@ extension Product {
 }
 
 extension InventoryItem {
-    static func sample(_ id: Int, _ name: String, days: Int = 5, place: StorageLocation = .fridge) -> InventoryItem {
+    static func sample(
+        _ id: Int,
+        _ name: String,
+        productID: Int? = nil,
+        days: Int = 5,
+        place: StorageLocation = .fridge,
+        prediction: Int? = 80,
+        updatedAt: Date = .now) -> InventoryItem
+    {
         InventoryItem(
             id: id,
             createdAt: .now.addingTimeInterval(-86400),
-            updatedAt: .now,
+            updatedAt: updatedAt,
             status: .unopened,
             storageLocation: place,
-            consumptionPrediction: 80,
+            consumptionPrediction: prediction ?? 100,
             consumptionPredictionChangedAt: nil,
             expiryDate: Calendar.current.date(byAdding: .day, value: days, to: .now)!,
             expiryType: .UseBy,
-            product: .sample(id, name))
+            product: .sample(productID ?? id, name))
+    }
+}
+
+extension InventoryPreviewAndSuggestionsResponse {
+    /// Food that was mostly eaten last time, and keeps for a week in the fridge or three months in the freezer.
+    static func sample(usage: Double) throws -> Self {
+        try JSONDecoder().decode(Self.self, from: Data("""
+        {
+          "predictions": {
+            "productHistory": {"purchaseCount": 2, "consumedCount": 2, "usagePercentages": [], "medianUsage": \(usage)},
+            "categoryHistory": {"purchaseCount": 2},
+            "userBaseline": {"totalItemsCount": 2}
+          },
+          "suggestions": {
+            "shelfLifeInDays": {"opened": {"fridge": 3}, "unopened": {"fridge": 7, "freezer": 90}},
+            "expiryType": "Use By",
+            "recommendedStorageLocation": "Fridge"
+          }
+        }
+        """.utf8))
     }
 }
 
@@ -65,7 +93,7 @@ final class FakeServer: KitchenAPI {
     }
 
     enum Call {
-        case inventory, list, updateInventory, add, complete, delete, session
+        case inventory, history, preview, list, addInventory, updateInventory, add, complete, delete, session
     }
 
     enum Problem {
@@ -82,6 +110,10 @@ final class FakeServer: KitchenAPI {
         var shopping: [ShoppingItem] = []
         var connection = Connection.working
         var problems: [Call: Problem] = [:]
+        /// Newest first, like the server sends it.
+        var history: [InventoryItem] = []
+        var preview: InventoryPreviewAndSuggestionsResponse?
+        var added: [AddInventoryItemRequest] = []
         var updates: [(id: Int, request: UpdateInventoryItemRequest)] = []
         var sessions: [[Int]] = []
         var nextID = 100
@@ -128,12 +160,29 @@ final class FakeServer: KitchenAPI {
         try answer(.inventory, \.inventory)
     }
 
-    func getInventoryHistory(cursor _: Date?) async throws -> [InventoryItem] {
-        []
+    func getInventoryHistory(cursor: Date?) async throws -> [InventoryItem] {
+        try answer(.history) { state in
+            Array(state.history.filter { $0.updatedAt < cursor ?? .distantFuture }.prefix(10))
+        }
     }
 
     func getInventoryPreview(categoryId _: Int, productId _: Int) async throws -> InventoryPreviewAndSuggestionsResponse {
-        throw URLError(.badServerResponse)
+        guard let preview = try answer(.preview, \.preview) else { throw URLError(.badServerResponse) }
+        return preview
+    }
+
+    func addInventoryItem(_ request: AddInventoryItemRequest) async throws -> AddInventoryItemResponse {
+        try answer(.addInventory) { state in
+            state.nextID += 1
+            state.added.append(request)
+            state.inventory.append(.sample(
+                state.nextID,
+                "Product \(request.productId)",
+                productID: request.productId,
+                place: request.item.storageLocation,
+                prediction: request.item.consumptionPrediction))
+            return AddInventoryItemResponse(inventoryItemId: state.nextID)
+        }
     }
 
     func updateInventoryItem(for itemId: Int, _ request: UpdateInventoryItemRequest) async throws {

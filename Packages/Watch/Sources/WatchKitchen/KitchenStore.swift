@@ -36,6 +36,7 @@ public final class KitchenStore {
     /// Ends with what stopped it, or nil if everything was sent.
     private var sending: Task<Status?, Never>?
     private var isRefreshing = false
+    private var hasLoadedOlderHistory = false
     /// Set when what's on screen may not match the server, because it said no to something.
     private var needsRefresh = false
     private var revision = 0
@@ -71,6 +72,10 @@ public final class KitchenStore {
 
     public func move(_ item: InventoryItem, to place: StorageLocation, expiryDate: Date? = nil) {
         change { $0.move(item.id, to: place, expiryDate: expiryDate) }
+    }
+
+    public func addToKitchen(_ product: Product, in place: StorageLocation, expiryDate: Date) {
+        change { $0.addToKitchen(product, in: place, expiryDate: expiryDate) }
     }
 
     public func finish(_ item: InventoryItem, wastePercentage: Int) {
@@ -224,6 +229,7 @@ public final class KitchenStore {
             let isRetry = change.listBefore != nil
             if !isRetry {
                 change.listBefore = Set(kitchen.shopping.map(\.id))
+                change.inventoryBefore = Set(kitchen.inventory.map(\.id))
                 kitchen.outbox[0] = change
                 save()
             }
@@ -268,6 +274,18 @@ public final class KitchenStore {
         case let .updateInventory(id, request):
             try await api.updateInventoryItem(for: id, request)
 
+        case let .addInventory(temporaryID, categoryID, request):
+            let inventoryBefore = change.inventoryBefore ?? []
+            if isRetry, let earlier = try await alreadyInKitchen(request, since: inventoryBefore) {
+                kitchen.confirmAddedToKitchen(temporaryID, as: earlier.id, prediction: earlier.consumptionPrediction)
+                return
+            }
+            // Worked out as late as this so it can use everything bought and eaten up to now.
+            let preview = try? await api.getInventoryPreview(categoryId: categoryID, productId: request.productId)
+            let prediction = preview?.predictions.usagePercentageFromHistory
+            let id = try await add(request.predicting(prediction), to: inventoryBefore)
+            kitchen.confirmAddedToKitchen(temporaryID, as: id, prediction: prediction)
+
         case let .addShopping(temporaryID, request):
             let earlier = isRetry ? try await alreadyAdded(request, since: listBefore) : nil
             let item = if let earlier { earlier } else { try await add(request, to: listBefore) }
@@ -279,7 +297,7 @@ public final class KitchenStore {
                 try await api.deleteGroceryItem(for: id)
             } catch {
                 // The server also says no to removing what has already gone.
-                guard case .refused = Failure(error), try await !listOnServer().contains(where: { $0.id == id }) else {
+                guard case .refused = Failure(error), try await !onServer(api.getShoppingItems).contains(where: { $0.id == id }) else {
                     throw error
                 }
             }
@@ -292,7 +310,7 @@ public final class KitchenStore {
             var items = request.shoppingItems.filter { $0.shoppingItemId > 0 }
             if isRetry {
                 // Whatever has left the list was bought the first time round.
-                let onList = try await Set(listOnServer().map(\.id))
+                let onList = try await Set(onServer(api.getShoppingItems).map(\.id))
                 items.removeAll { !onList.contains($0.shoppingItemId) }
             }
             guard !items.isEmpty else { return }
@@ -311,20 +329,40 @@ public final class KitchenStore {
         return item
     }
 
+    private func add(_ request: AddInventoryItemRequest, to inventory: Set<InventoryItem.ID>) async throws -> InventoryItem.ID {
+        do {
+            let reply = try await api.addInventoryItem(request)
+            if let id = reply.inventoryItemId ?? reply.inventoryItemIds?.last { return id }
+        } catch is DecodingError {
+            // It was added, but the reply doesn't say what as.
+        }
+        guard let item = try await alreadyInKitchen(request, since: inventory) else { throw CheckFailed() }
+        return item.id
+    }
+
+    private func alreadyInKitchen(
+        _ request: AddInventoryItemRequest,
+        since inventory: Set<InventoryItem.ID>) async throws -> InventoryItem?
+    {
+        try await onServer(api.getInventoryItems).last {
+            !inventory.contains($0.id) && $0.product.id == request.productId
+        }
+    }
+
     private func alreadyAdded(
         _ request: AddShoppingItemRequest,
         since list: Set<ShoppingItem.ID>) async throws -> ShoppingItem?
     {
-        try await listOnServer().last {
+        try await onServer(api.getShoppingItems).last {
             !list.contains($0.id) && $0.product?.id == request.productId && ($0.product != nil || $0.title == request.title)
         }
     }
 
-    /// The server's list, to check whether something has already happened. If we can't tell, the
+    /// What the server has, to check whether something has already happened. If we can't tell, the
     /// change has to wait. It hasn't been refused.
-    private func listOnServer() async throws -> [ShoppingItem] {
+    private func onServer<Value: Sendable>(_ fetch: () async throws -> Value) async throws -> Value {
         do {
-            return try await api.getShoppingItems()
+            return try await fetch()
         } catch {
             guard case .later = Failure(error) else { throw CheckFailed() }
             throw error
@@ -343,16 +381,34 @@ public final class KitchenStore {
     // MARK: Learning
 
     private func loadRecent() async {
-        guard let history = try? await api.getInventoryHistory(cursor: nil), !history.isEmpty else { return }
-        for item in history.sorted(by: { $0.updatedAt < $1.updatedAt }) {
+        guard var page = try? await api.getInventoryHistory(cursor: nil), !page.isEmpty else { return }
+        for item in page.sorted(by: { $0.updatedAt < $1.updatedAt }) {
             kitchen.remember(item.product, keptIn: item.storageLocation)
+        }
+
+        // The server sends ten at a time. Go further back once, to have enough to browse.
+        if !hasLoadedOlderHistory {
+            hasLoadedOlderHistory = true
+            for _ in 1...4 where kitchen.recent.count < Kitchen.recentLimit {
+                guard let oldest = page.map(\.updatedAt).min(),
+                      let older = try? await api.getInventoryHistory(cursor: oldest), !older.isEmpty
+                else { break }
+                page = older
+                for item in older.sorted(by: { $0.updatedAt > $1.updatedAt }) {
+                    kitchen.recall(item.product, keptIn: item.storageLocation)
+                }
+            }
         }
         save()
     }
 
     /// Fetches how long each kind of food keeps, once, so dates still work without a signal.
     private func learnShelfLives() async {
-        let products = kitchen.shopping.compactMap(\.product) + kitchen.inventory.map(\.product)
+        await learnShelfLives(of: kitchen.shopping.compactMap(\.product) + kitchen.inventory.map(\.product))
+        await learnShelfLives(of: kitchen.recent)
+    }
+
+    private func learnShelfLives(of products: [Product]) async {
         let unknown = Dictionary(products.map { ($0.category.id, $0.id) }, uniquingKeysWith: { first, _ in first })
             .filter { kitchen.shelfLives[$0.key] == nil }
         guard !unknown.isEmpty else { return }
@@ -362,6 +418,21 @@ public final class KitchenStore {
             kitchen.shelfLives[category] = preview.suggestions
         }
         save()
+    }
+}
+
+private extension AddInventoryItemRequest {
+    func predicting(_ usage: Int?) -> AddInventoryItemRequest {
+        AddInventoryItemRequest(
+            item: .init(
+                expiryDate: item.expiryDate,
+                storageLocation: item.storageLocation,
+                status: item.status,
+                expiryType: item.expiryType,
+                consumptionPrediction: usage,
+                consumptionPredictionChangedAt: item.consumptionPredictionChangedAt),
+            productId: productId,
+            quantity: quantity)
     }
 }
 

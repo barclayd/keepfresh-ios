@@ -7,6 +7,7 @@ public protocol KitchenAPI: Sendable {
     func getInventoryItems() async throws -> [InventoryItem]
     func getInventoryHistory(cursor: Date?) async throws -> [InventoryItem]
     func getInventoryPreview(categoryId: Int, productId: Int) async throws -> InventoryPreviewAndSuggestionsResponse
+    func addInventoryItem(_ request: AddInventoryItemRequest) async throws -> AddInventoryItemResponse
     func updateInventoryItem(for itemId: Int, _ request: UpdateInventoryItemRequest) async throws
 
     func getShoppingItems() async throws -> [ShoppingItem]

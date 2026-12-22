@@ -468,4 +468,148 @@ struct KitchenStoreTests {
         await store(server).refresh()
         #expect(server[\.updates].count == 1)
     }
+
+    // MARK: Adding to the kitchen
+
+    @Test("Food added to the kitchen shows at once, then gets its prediction from what was eaten before")
+    func foodAddedToTheKitchenGetsItsPrediction() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        server[\.preview] = try .sample(usage: 72.4)
+        let store = store(server)
+        await store.refresh()
+
+        let milk = Product.sample(7, "Milk")
+        store.addToKitchen(milk, in: .fridge, expiryDate: .now)
+        let shown = try #require(store.kitchen.inventory.first { $0.product.id == 7 })
+        #expect(shown.id < 0)
+        #expect(shown.predictedUse == nil)
+        #expect(store.kitchen.recent.first == milk)
+
+        await store.refresh()
+        #expect(server[\.added].map(\.productId) == [7])
+        #expect(server[\.added].first?.item.consumptionPrediction == 72)
+        #expect(store.kitchen.inventory.count == 2)
+        #expect(store.kitchen.item(shown.id)?.id == 101)
+        #expect(store.kitchen.item(shown.id)?.predictedUse == 72)
+    }
+
+    @Test("Food added without a signal can be moved and finished before it's sent")
+    func foodAddedWithoutASignalCanBeMovedAndFinished() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        store.addToKitchen(.sample(7, "Milk"), in: .fridge, expiryDate: .now)
+        let milk = try #require(store.kitchen.inventory.first { $0.product.id == 7 })
+        store.move(milk, to: .freezer)
+        await store.refresh()
+        #expect(store.kitchen.item(milk.id)?.storageLocation == .freezer)
+
+        server[\.connection] = .working
+        store.finish(milk, wastePercentage: 0)
+        await store.refresh()
+        #expect(server[\.added].count == 1)
+        #expect(server[\.updates].map(\.id) == [101, 101])
+        #expect(server[\.updates].first?.request.storageLocation == .freezer)
+        #expect(store.kitchen.outbox.isEmpty)
+    }
+
+    @Test("A lost reply doesn't add food to the kitchen twice")
+    func aLostReplyDoesntAddFoodTwice() async {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.problems] = [.addInventory: .breaksAfterwards]
+        store.addToKitchen(.sample(7, "Milk"), in: .fridge, expiryDate: .now)
+        await store.refresh()
+
+        server[\.problems] = [:]
+        await store.refresh()
+        #expect(server[\.added].count == 1)
+        #expect(store.kitchen.inventory.map(\.product.id).sorted() == [1, 7])
+        #expect(store.kitchen.outbox.isEmpty)
+    }
+
+    @Test("Food the server refuses goes, along with what was done to it")
+    func foodTheServerRefusesGoes() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        store.addToKitchen(.sample(7, "Milk"), in: .fridge, expiryDate: .now)
+        try store.open(#require(store.kitchen.inventory.first { $0.product.id == 7 }))
+        await store.refresh()
+
+        server[\.connection] = .working
+        server[\.problems] = [.addInventory: .refuses]
+        await store.refresh()
+        #expect(store.kitchen.inventory.map(\.id) == [1])
+        #expect(server[\.updates].isEmpty)
+        #expect(store.kitchen.outbox.isEmpty)
+    }
+
+    @Test("A move that hasn't been sent survives fetching the kitchen again")
+    func aMoveSurvivesFetchingTheKitchenAgain() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.problems] = [.updateInventory: .breaks]
+        try store.move(#require(store.kitchen.item(1)), to: .freezer)
+        await store.refresh()
+        #expect(store.kitchen.item(1)?.storageLocation == .freezer)
+    }
+
+    // MARK: Recent items
+
+    @Test("Goes back through what was bought to have enough to browse, newest first and each food once")
+    func goesBackThroughWhatWasBought() async {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        server[\.history] = (0..<24).map { index in
+            .sample(
+                500 + index,
+                "Food \(index)",
+                productID: index == 23 ? 10 : 10 + index,
+                place: .pantry,
+                updatedAt: .now.addingTimeInterval(-Double(index) * 3600))
+        }
+        let store = store(server)
+        await store.refresh()
+        #expect(store.kitchen.recent.map(\.id) == Array(10..<33))
+        #expect(store.kitchen.usualPlace(for: .sample(20, "Food 10")) == .pantry)
+    }
+
+    @Test("Older food doesn't push out what was added on the watch")
+    func olderFoodDoesntPushOutWhatWasAdded() async {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        server[\.history] = (0..<50).map { index in
+            .sample(500 + index, "Food \(index)", productID: 10 + index, updatedAt: .now.addingTimeInterval(-Double(index) * 3600))
+        }
+        server[\.problems] = [.history: .breaks]
+        let store = store(server)
+        await store.refresh()
+        store.addToKitchen(.sample(7, "Milk"), in: .fridge, expiryDate: .now)
+
+        server[\.problems] = [:]
+        await store.refresh()
+        #expect(store.kitchen.recent.count == Kitchen.recentLimit)
+        #expect(store.kitchen.recent.contains { $0.id == 7 })
+    }
+
+    @Test("Knows how long recent food keeps, and where it would keep for longer")
+    func knowsHowLongRecentFoodKeeps() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Peas")])
+        server[\.preview] = try .sample(usage: 80)
+        server[\.history] = [.sample(500, "Milk", productID: 7)]
+        let store = store(server)
+        await store.refresh()
+
+        let date = try #require(store.kitchen.expiryDate(adding: .sample(7, "Milk"), to: .fridge))
+        #expect(Calendar.current.dateComponents([.day], from: .now, to: date.addingTimeInterval(60)).day == 7)
+        #expect(store.kitchen.expiryDate(adding: .sample(7, "Milk"), to: .pantry) == nil)
+        #expect(try store.kitchen.longerLastingPlace(for: #require(store.kitchen.item(1))) == .freezer)
+    }
 }

@@ -7,7 +7,7 @@ public struct Kitchen: Codable, Sendable {
     /// What's in the kitchen, soonest to go off first.
     public internal(set) var inventory: [InventoryItem] = []
     public internal(set) var shopping: [ShoppingItem] = []
-    /// Things finished or bought before, offered as one-tap additions to the list.
+    /// Things finished or bought before, newest first, to add again to the list or the kitchen.
     public internal(set) var recent: [Product] = []
     /// Where each recent product was last kept, by product ID.
     var recentPlaces: [Int: StorageLocation] = [:]
@@ -20,6 +20,8 @@ public struct Kitchen: Codable, Sendable {
     /// The ids the server gave things added on this watch, by the placeholder ids that screens and
     /// widgets may still be holding.
     var realIDs: [Int: Int] = [:]
+
+    static let recentLimit = 30
 
     public init() {}
 
@@ -48,8 +50,10 @@ public struct Kitchen: Codable, Sendable {
         return (route[(index + 1)...] + route[..<index]).first { !$0.isInBasket }
     }
 
+    /// Something in the kitchen, even if the server has given it its real id since `id` was read.
     public func item(_ id: InventoryItem.ID) -> InventoryItem? {
-        inventory.first { $0.id == id }
+        let id = currentID(id)
+        return inventory.first { $0.id == id }
     }
 
     public func items(in place: StorageLocation) -> [InventoryItem] {
@@ -66,7 +70,7 @@ public struct Kitchen: Codable, Sendable {
         return shopping.first { $0.id == id }
     }
 
-    private func currentID(_ id: ShoppingItem.ID) -> ShoppingItem.ID {
+    private func currentID(_ id: Int) -> Int {
         realIDs[id] ?? id
     }
 
@@ -117,6 +121,17 @@ public struct Kitchen: Codable, Sendable {
         return Calendar.current.date(byAdding: .day, value: days, to: now)
     }
 
+    /// When `product` will go off if it's put in `place` today, if we know how long that kind of food keeps.
+    public func expiryDate(adding product: Product, to place: StorageLocation, now: Date = Date()) -> Date? {
+        guard let days = shelfLives[product.category.id]?.shelfLifeInDays[.unopened][place] else { return nil }
+        return Calendar.current.date(byAdding: .day, value: days, to: now)
+    }
+
+    /// Where `item` would keep for longer than it does now.
+    public func longerLastingPlace(for item: InventoryItem) -> StorageLocation? {
+        shelfLives[item.product.category.id]?.longerLastingLocation(than: item.storageLocation)
+    }
+
     /// Where a product was last kept, or where that kind of food usually goes.
     public func usualPlace(for product: Product) -> StorageLocation? {
         recentPlaces[product.id] ?? shelfLives[product.category.id]?.recommendedStorageLocation
@@ -155,6 +170,7 @@ public struct Kitchen: Codable, Sendable {
     }
 
     mutating func open(_ id: InventoryItem.ID, expiryDate: Date?, now: Date = Date()) {
+        let id = currentID(id)
         guard let index = inventory.firstIndex(where: { $0.id == id }) else { return }
         inventory[index].status = .opened
         inventory[index].openedAt = now
@@ -166,6 +182,7 @@ public struct Kitchen: Codable, Sendable {
     }
 
     mutating func move(_ id: InventoryItem.ID, to place: StorageLocation, expiryDate: Date?) {
+        let id = currentID(id)
         guard let index = inventory.firstIndex(where: { $0.id == id }) else { return }
         inventory[index].storageLocation = place
         if let expiryDate { inventory[index].expiryDate = expiryDate }
@@ -175,10 +192,43 @@ public struct Kitchen: Codable, Sendable {
             request: UpdateInventoryItemRequest(storageLocation: place, percentageRemaining: nil, expiryDate: expiryDate))))
     }
 
+    /// Puts something straight into the kitchen, without going through the list.
+    mutating func addToKitchen(_ product: Product, in place: StorageLocation, expiryDate: Date, now: Date = Date()) {
+        lastTemporaryID -= 1
+        let expiryType = shelfLives[product.category.id]?.expiryType ?? product.category.expiryType
+        inventory.append(InventoryItem(
+            id: lastTemporaryID,
+            createdAt: now,
+            updatedAt: now,
+            status: .unopened,
+            storageLocation: place,
+            consumptionPrediction: 100,
+            consumptionPredictionChangedAt: nil,
+            expiryDate: expiryDate,
+            expiryType: expiryType,
+            product: product))
+        sortInventory()
+        remember(product, keptIn: place)
+        outbox.append(PendingChange(.addInventory(
+            temporaryID: lastTemporaryID,
+            categoryID: product.category.id,
+            request: AddInventoryItemRequest(
+                item: .init(
+                    expiryDate: expiryDate,
+                    storageLocation: place,
+                    status: .unopened,
+                    expiryType: expiryType,
+                    consumptionPrediction: nil,
+                    consumptionPredictionChangedAt: nil),
+                productId: product.id,
+                quantity: 1))))
+    }
+
     /// Finishes an item. When nothing was wasted and it was the last of its kind, it goes back on
     /// the shopping list, as it does on the iPhone.
     mutating func finish(_ id: InventoryItem.ID, wastePercentage: Int, now: Date = Date()) {
         guard let item = item(id) else { return }
+        let id = item.id
         inventory.removeAll { $0.id == id }
         let change = PendingChange(.updateInventory(
             id: id,
@@ -266,8 +316,15 @@ public struct Kitchen: Codable, Sendable {
         if let place { recentPlaces[product.id] = place }
         recent.removeAll { $0.id == product.id }
         recent.insert(product, at: 0)
-        recent = Array(recent.prefix(30))
+        recent = Array(recent.prefix(Self.recentLimit))
         recentPlaces = recentPlaces.filter { id, _ in recent.contains { $0.id == id } }
+    }
+
+    /// Adds food from further back behind what's already remembered.
+    mutating func recall(_ product: Product, keptIn place: StorageLocation) {
+        guard recent.count < Self.recentLimit, !recent.contains(where: { $0.id == product.id }) else { return }
+        recent.append(product)
+        recentPlaces[product.id] = place
     }
 
     private mutating func appendToList(
@@ -295,7 +352,8 @@ public struct Kitchen: Codable, Sendable {
     /// Takes the server's word for everything except what the watch alone knows: the order of the
     /// list, what's in the basket, and changes still waiting to be sent.
     mutating func merge(inventory serverInventory: [InventoryItem], shopping serverShopping: [ShoppingItem], now: Date = Date()) {
-        inventory = serverInventory.filter { $0.status == .opened || $0.status == .unopened }
+        let unsent = inventory.filter { local in outbox.contains { $0.addsInventoryItem(local.id) } }
+        inventory = serverInventory.filter { $0.status == .opened || $0.status == .unopened } + unsent
 
         var remaining = Dictionary(
             serverShopping.filter { $0.status != .completed }.map { ($0.id, $0) },
@@ -317,7 +375,7 @@ public struct Kitchen: Codable, Sendable {
             return item
         }
         shopping = merged
-        realIDs = realIDs.filter { _, id in merged.contains { $0.id == id } }
+        realIDs = realIDs.filter { _, id in merged.contains { $0.id == id } || inventory.contains { $0.id == id } }
 
         for change in outbox {
             reapply(change)
@@ -336,13 +394,14 @@ public struct Kitchen: Codable, Sendable {
                 return
             }
             if let status = request.status { inventory[index].status = status }
+            if let place = request.storageLocation { inventory[index].storageLocation = place }
             if let expiryDate = request.expiryDate { inventory[index].expiryDate = expiryDate }
         case let .removeShopping(id), let .completeShopping(id):
             shopping.removeAll { $0.id == id }
         case let .finishShop(request):
             let bought = Set(request.shoppingItems.map(\.shoppingItemId))
             shopping.removeAll { bought.contains($0.id) }
-        case .addShopping:
+        case .addInventory, .addShopping:
             break
         }
     }
@@ -365,6 +424,22 @@ public struct Kitchen: Codable, Sendable {
         shopping.insert(copy, at: position)
     }
 
+    /// The server has given food added on the watch its real id.
+    mutating func confirmAddedToKitchen(_ temporaryID: Int, as id: InventoryItem.ID, prediction: Int?) {
+        for index in outbox.indices {
+            outbox[index].replaceInventoryID(temporaryID, with: id)
+        }
+        realIDs[temporaryID] = id
+        guard let index = inventory.firstIndex(where: { $0.id == temporaryID }) else { return }
+        if inventory.contains(where: { $0.id == id }) {
+            // A refresh brought in the server's copy first.
+            inventory.remove(at: index)
+        } else {
+            inventory[index] = inventory[index].confirmed(as: id, prediction: prediction)
+        }
+        sortInventory()
+    }
+
     /// Gives up on a change, and on anything that only makes sense if it had worked.
     mutating func drop(_ id: PendingChange.ID) {
         guard let change = outbox.first(where: { $0.id == id }) else { return }
@@ -374,6 +449,12 @@ public struct Kitchen: Codable, Sendable {
             shopping.removeAll { $0.id == temporaryID }
             outbox = outbox.compactMap { $0.without(shoppingID: temporaryID) }
             if basket.isEmpty { shopStartedAt = nil }
+        }
+        if case let .addInventory(temporaryID, _, _) = change.action {
+            inventory.removeAll { $0.id == temporaryID }
+            for update in outbox where update.updatesInventoryItem(temporaryID) {
+                drop(update.id)
+            }
         }
         for effect in outbox where effect.cause == id {
             drop(effect.id)
@@ -424,6 +505,28 @@ extension Kitchen {
         init(from decoder: any Decoder) throws {
             value = try? Value(from: decoder)
         }
+    }
+}
+
+public extension InventoryItem {
+    /// How much of this is likely to be eaten, as a percentage. Nil until the server knows about it.
+    var predictedUse: Int? {
+        id > 0 ? consumptionPrediction : nil
+    }
+
+    internal func confirmed(as id: Int, prediction: Int?) -> InventoryItem {
+        InventoryItem(
+            id: id,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            openedAt: openedAt,
+            status: status,
+            storageLocation: storageLocation,
+            consumptionPrediction: prediction ?? consumptionPrediction,
+            consumptionPredictionChangedAt: prediction == nil ? nil : updatedAt,
+            expiryDate: expiryDate,
+            expiryType: expiryType,
+            product: product)
     }
 }
 
