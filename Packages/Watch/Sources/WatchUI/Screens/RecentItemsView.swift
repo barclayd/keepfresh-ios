@@ -25,9 +25,11 @@ struct RecentItemsView: View {
                 List(products) { product in
                     Button { choose(product) } label: {
                         WatchRow(icon: product.category.icon, name: product.displayName) {
-                            PlaceLabel(
-                                place: place ?? store.kitchen.usualPlace(for: product),
-                                text: product.watchDetail)
+                            if let place = place ?? store.kitchen.usualPlace(for: product) {
+                                PlaceLabel(place: place, text: product.watchDetail)
+                            } else {
+                                Text(product.watchDetail)
+                            }
                         } accessory: {
                             EmptyView()
                         }
