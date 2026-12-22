@@ -3,9 +3,9 @@ import Foundation
 import Models
 
 public nonisolated extension RelativeTime {
-    /// "1", "6", "3m"
+    /// "1", "6", "3m", or "-2" when it went off two days ago.
     var shortLabel: String {
-        unit == .day ? abs(totalDays).formatted() : "\(abs(amount))\(unit.rawValue.prefix(1))"
+        unit == .day ? totalDays.formatted() : "\(amount)\(unit.rawValue.prefix(1))"
     }
 
     /// The big number's caption, such as "days left" or "months left".
@@ -13,9 +13,9 @@ public nonisolated extension RelativeTime {
         totalDays < 0 ? "\(unitLabel) expired" : "\(unitLabel) left"
     }
 
-    /// "6 days", "3 months" or "Today", without saying whether it's left or gone.
+    /// "6 days", "3 months", "Today" or "Expired".
     var plainLabel: String {
-        amount == 0 ? "Today" : "\(abs(amount)) \(unitLabel)"
+        if totalDays < 0 { "Expired" } else if amount == 0 { "Today" } else { "\(amount) \(unitLabel)" }
     }
 
     /// Reads well out loud: "6 days left", "Use today", "2 days expired".
