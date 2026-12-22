@@ -166,37 +166,7 @@ public struct SuggestionsView: View {
     let categoryName: String
 
     var storageLocationToExtendExpiry: StorageLocation? {
-        guard suggestions.recommendedStorageLocation != .freezer else { return nil }
-
-        let pantryShelfLife = suggestions.shelfLifeInDays.unopened.pantry
-        let fridgeShelfLife = suggestions.shelfLifeInDays.unopened.fridge
-        let freezerShelfLife = suggestions.shelfLifeInDays.unopened.freezer
-
-        if suggestions.recommendedStorageLocation == .pantry,
-           let pantryShelfLife,
-           let fridgeShelfLife,
-           fridgeShelfLife > pantryShelfLife
-        {
-            return .fridge
-        }
-
-        if suggestions.recommendedStorageLocation == .pantry,
-           let pantryShelfLife,
-           let freezerShelfLife,
-           freezerShelfLife > pantryShelfLife
-        {
-            return .freezer
-        }
-
-        if suggestions.recommendedStorageLocation == .fridge,
-           let fridgeShelfLife,
-           let freezerShelfLife,
-           freezerShelfLife > fridgeShelfLife
-        {
-            return .freezer
-        }
-
-        return nil
+        suggestions.longerLastingLocation(than: suggestions.recommendedStorageLocation)
     }
 
     public var body: some View {

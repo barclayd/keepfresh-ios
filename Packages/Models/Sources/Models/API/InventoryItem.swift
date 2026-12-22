@@ -118,6 +118,11 @@ public struct AddInventoryItemRequest: Codable, Sendable {
 public struct AddInventoryItemResponse: Codable, Sendable {
     public let inventoryItemId: Int?
     public let inventoryItemIds: [Int]?
+
+    public init(inventoryItemId: Int?, inventoryItemIds: [Int]? = nil) {
+        self.inventoryItemId = inventoryItemId
+        self.inventoryItemIds = inventoryItemIds
+    }
 }
 
 public struct TileColor {

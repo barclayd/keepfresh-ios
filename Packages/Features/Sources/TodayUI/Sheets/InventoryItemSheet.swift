@@ -20,36 +20,31 @@ extension InventoryItem {
         onOpen: @escaping () -> Void,
         onMove: @escaping (StorageLocation, Date?) -> Void) -> NextBestAction?
     {
-        switch (status, storageLocation) {
-        case (.unopened, _):
-            NextBestAction(
+        if status == .unopened {
+            return NextBestAction(
                 label: "Mark as Open",
                 icon: "tin.open",
                 textColor: .blue700,
                 backgroundColor: .blue200,
                 action: onOpen)
-        case (.opened, .freezer):
+        }
+
+        return switch nextStorageLocation {
+        case .fridge:
             NextBestAction(
                 label: "Move to Fridge",
                 icon: "refrigerator.fill",
                 textColor: .white100,
                 backgroundColor: .blue600,
                 action: { onMove(.fridge, nil) })
-        case (.opened, .pantry):
-            NextBestAction(
-                label: "Move to Fridge",
-                icon: "refrigerator.fill",
-                textColor: .white100,
-                backgroundColor: .blue600,
-                action: { onMove(.fridge, nil) })
-        case (.opened, .fridge):
+        case .freezer:
             NextBestAction(
                 label: "Move to Freezer",
                 icon: "snowflake",
                 textColor: .white200,
                 backgroundColor: .blue700,
                 action: { onMove(.freezer, nil) })
-        default:
+        case .pantry, nil:
             nil
         }
     }
@@ -507,39 +502,8 @@ public struct InventoryItemSheetView: View {
     }
 
     var storageLocationToExtendExpiry: StorageLocation? {
-        guard let suggestions = SuggestionsCache.shared.getSuggestions(for: inventoryItem.product.category.id) else {
-            return nil
-        }
-
-        let pantryShelfLife = suggestions.shelfLifeInDays.unopened.pantry
-        let fridgeShelfLife = suggestions.shelfLifeInDays.unopened.fridge
-        let freezerShelfLife = suggestions.shelfLifeInDays.unopened.freezer
-
-        if inventoryItem.storageLocation == .pantry,
-           let pantryShelfLife,
-           let fridgeShelfLife,
-           fridgeShelfLife > pantryShelfLife
-        {
-            return .fridge
-        }
-
-        if inventoryItem.storageLocation == .pantry,
-           let pantryShelfLife,
-           let freezerShelfLife,
-           freezerShelfLife > pantryShelfLife
-        {
-            return .freezer
-        }
-
-        if inventoryItem.storageLocation == .fridge,
-           let fridgeShelfLife,
-           let freezerShelfLife,
-           freezerShelfLife > fridgeShelfLife
-        {
-            return .freezer
-        }
-
-        return nil
+        SuggestionsCache.shared.getSuggestions(for: inventoryItem.product.category.id)?
+            .longerLastingLocation(than: inventoryItem.storageLocation)
     }
 
     var buyingRecommendation: BuyingRecommendation? {
