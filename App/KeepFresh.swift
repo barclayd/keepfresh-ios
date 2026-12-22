@@ -1,5 +1,5 @@
-import Authentication
 import AppIntents
+import Authentication
 import DesignSystem
 import Environment
 import Models
@@ -22,9 +22,11 @@ struct KeepFreshApp: App {
     @State var shopping: Shopping = .init()
     @State var recentlyConsumed: RecentlyConsumed = .init()
     @State var pushNotifications = PushNotifications.shared
+    @State var watch = WatchLink.shared
 
     init() {
         FontRegistration.registerFonts()
+        WatchLink.shared.activate()
     }
 
     var body: some Scene {
@@ -79,6 +81,13 @@ struct KeepFreshApp: App {
 
                     Task {
                         await inventory.fetchItems()
+                    }
+                }
+                .onChange(of: watch.kitchenChanges) {
+                    Task {
+                        async let inventoryFetch: Void = inventory.fetchItems()
+                        async let shoppingFetch: Void = shopping.fetchItems()
+                        _ = await (inventoryFetch, shoppingFetch)
                     }
                 }
                 .onChange(of: pushNotifications.pendingNotification) { _, notification in
@@ -161,7 +170,6 @@ struct KeepFreshApp: App {
 struct KeepFreshIntents: AppIntentsPackage {
     static var includedPackages: [any AppIntentsPackage.Type] { [ShoppingActivityIntents.self] }
 }
-
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
