@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Network",
-    platforms: [.iOS("26.0")],
+    platforms: [.iOS("26.0"), .watchOS("26.0")],
     products: [
         .library(name: "Network", type: .static, targets: ["Networking"]),
     ],
@@ -14,6 +14,10 @@ let package = Package(
     targets: [
         .target(
             name: "Networking",
-            dependencies: ["Models", "Authentication"],
+            dependencies: [
+                "Models",
+                // The watch never signs in itself: its access token comes from the iPhone.
+                .product(name: "Authentication", package: "Authentication", condition: .when(platforms: [.iOS])),
+            ],
             path: "Sources/Network"),
     ])

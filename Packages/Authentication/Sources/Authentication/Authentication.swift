@@ -30,4 +30,11 @@ public final class Authentication: Sendable {
     public func getAccessToken() async throws -> String? {
         try await client.auth.session.accessToken
     }
+
+    /// The current access token and when it stops working, for handing to the paired watch.
+    /// The refresh token stays here: it rotates, so two devices can't share it.
+    public func getAccessTokenWithExpiry() async throws -> (token: String, expiresAt: Date) {
+        let session = try await client.auth.session
+        return (session.accessToken, Date(timeIntervalSince1970: session.expiresAt))
+    }
 }

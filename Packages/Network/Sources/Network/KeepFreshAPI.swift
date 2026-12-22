@@ -4,9 +4,21 @@ import Models
 public struct KeepFreshAPI: Sendable {
     private let client: APIClient
 
-    public init(baseURL: String = "https://api.keepfre.sh/") {
-        client = APIClient(baseURL: baseURL)
+    public static let defaultBaseURL = "https://api.keepfre.sh/"
+
+    public init(
+        baseURL: String = KeepFreshAPI.defaultBaseURL,
+        session: URLSession = .shared,
+        accessToken: @escaping AccessTokenProvider)
+    {
+        client = APIClient(baseURL: baseURL, session: session, accessToken: accessToken)
     }
+
+    #if os(iOS)
+        public init(baseURL: String = KeepFreshAPI.defaultBaseURL) {
+            client = APIClient(baseURL: baseURL)
+        }
+    #endif
 
     // MARK: - Products
 
