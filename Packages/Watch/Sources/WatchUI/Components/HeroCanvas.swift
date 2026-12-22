@@ -85,8 +85,11 @@ private struct HeroName: View {
 struct HeroDetail: View {
     var place: StorageLocation?
     let text: String
+    /// Used when `text` would be cut short.
+    var shortText: String?
     var trailing: String?
     var trailingColor: Color = .white
+    var predictedUse: Int?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -96,8 +99,14 @@ struct HeroDetail: View {
                     .foregroundStyle(place.watchColor)
                     .accessibilityLabel(place.rawValue)
             }
-            Text(text)
-                .lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                Text(text)
+                if let shortText {
+                    Text(shortText)
+                }
+            }
+            .lineLimit(1)
+            .layoutPriority(1)
             if let trailing {
                 Spacer(minLength: 4)
                 Text(trailing)
@@ -105,6 +114,10 @@ struct HeroDetail: View {
                     .monospacedDigit()
                     .foregroundStyle(trailingColor)
                     .fixedSize()
+            }
+            if let predictedUse {
+                Spacer(minLength: 4)
+                PredictedUse(percentage: predictedUse)
             }
         }
     }
