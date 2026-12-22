@@ -29,6 +29,7 @@ struct ItemPagerView: View {
             }
         }
         .tabViewStyle(.verticalPage)
+        .scrollIndicators(navigator.sheet == nil ? .automatic : .hidden)
         .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: items.map(\.id), initial: true) { _, ids in
             if !ids.contains(selection) { navigator.leave(.item(id, among: place)) }

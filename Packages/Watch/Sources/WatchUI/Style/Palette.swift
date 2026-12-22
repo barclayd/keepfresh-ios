@@ -20,6 +20,8 @@ public nonisolated extension Color {
     static let watchStruckOut = Color(watch: 0x8FA0B2)
 
     static let watchDone = Color(watch: 0xCFF6D1)
+    /// Swipe buttons always have a white symbol, so theirs is darker.
+    static let watchSwipeDone = Color(watch: 0x2E7D32)
     static let watchDoneText = Color(watch: 0x0B3A10)
     static let watchDiscard = Color(watch: 0xF6D1D1)
     static let watchDiscardText = Color(watch: 0x2A1212)

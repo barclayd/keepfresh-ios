@@ -56,6 +56,8 @@ struct ShoppingListView: View {
             List {
                 ForEach(kitchen.leftToBuy) { item in row(for: item) }
                     .reorderable()
+                    // Set inside the row, `reorderable` drops it.
+                    .watchRowBackground()
                 finishRow
                 StaleNote()
             }
@@ -74,6 +76,7 @@ struct ShoppingListView: View {
                         let next = destination < left.count ? left[destination].id : nil
                         store.moveInList { $0.move(offsets.map { left[$0].id }, before: next) }
                     }
+                    .watchRowBackground()
                 finishRow
                 StaleNote()
             }
@@ -93,7 +96,6 @@ struct ShoppingListView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .watchRowBackground()
         .swipeActions(edge: .trailing) {
             Button("Remove", systemImage: "trash", role: .destructive) { store.removeFromList(item) }
         }

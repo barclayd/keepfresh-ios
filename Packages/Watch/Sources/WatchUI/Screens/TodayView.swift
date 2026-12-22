@@ -68,12 +68,10 @@ private struct ItemSwipeActions: ViewModifier {
     func body(content: Content) -> some View {
         content.swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("Done", systemImage: "checkmark") { navigator.sheet = .finish(item) }
-                .tint(.watchDone)
-                .foregroundStyle(Color.watchDoneText)
+                .tint(.watchSwipeDone)
             if item.canBeOpened {
                 Button("Open", systemImage: "shippingbox") { navigator.sheet = .open(item) }
-                    .tint(.watchOpen)
-                    .foregroundStyle(Color.watchOpenText)
+                    .tint(.watchBlue)
             }
         }
     }

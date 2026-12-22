@@ -26,6 +26,7 @@ public struct KeepFreshWatchView: View {
                 case let .finish(item): FinishItemView(item: item)
                 }
             }
+            .presentationBackground(.black)
         }
         .alert("That didn't save", isPresented: $store.wasChangeRefused) {
             Button("OK", role: .cancel) {}
