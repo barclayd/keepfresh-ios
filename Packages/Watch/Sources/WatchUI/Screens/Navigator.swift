@@ -6,7 +6,10 @@ enum Route: Hashable {
     case kitchen
     case place(StorageLocation)
     case item(InventoryItem.ID, among: StorageLocation?)
-    case itemName(InventoryItem.ID)
+    case itemDetails(InventoryItem.ID)
+    /// Food to put back in the kitchen, in the place it was opened from.
+    case recent(StorageLocation?)
+    case addToKitchen(Product, in: StorageLocation?)
     case shoppingList
     case add
     case shop

@@ -29,6 +29,9 @@ struct KitchenView: View {
             ToolbarItem(placement: .topBarLeading) {
                 CornerButton(title: "Menu", systemImage: "line.3.horizontal") { navigator.goBack() }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                CornerButton(title: "Add", systemImage: "plus", tint: .watchBlue) { navigator.show(.recent(nil)) }
+            }
         }
         .watchTitle("Kitchen")
     }
@@ -98,12 +101,16 @@ struct PlaceView: View {
                     message: "Your \(place.rawValue.lowercased()) is empty")
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 12) {
-                        ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { start in
-                            shelf(Array(items[start ..< min(start + 2, items.count)]))
-                        }
+                    Shelves(
+                        food: items,
+                        product: \.product,
+                        color: place.watchColor,
+                        spokenDetail: { $0.expiryDate.time(.until).spoken },
+                        choose: { navigator.show(.item($0.id, among: place)) })
+                    { item in
+                        Text(item.expiryDate.time(.until).plainLabel)
+                            .foregroundStyle(item.consumptionUrgency.watchColor)
                     }
-                    .padding(.horizontal, 4)
                 }
             }
         }
@@ -117,53 +124,11 @@ struct PlaceView: View {
                     endRadius: 310.scaled)
             }
         }
-        .watchTitle(place.rawValue, color: place.watchColor)
-    }
-
-    private func shelf(_ items: [InventoryItem]) -> some View {
-        VStack(spacing: 5) {
-            HStack(spacing: 4) {
-                ForEach(items) { item in
-                    Button { navigator.show(.item(item.id, among: place)) } label: {
-                        GroceryPicture(item.product.category.icon)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 76.scaled)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHidden(true)
-                }
-                if items.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-            }
-            Capsule()
-                .fill(LinearGradient(
-                    colors: [place.watchColor.opacity(0.8), place.watchColor.opacity(0.33)],
-                    startPoint: .top,
-                    endPoint: .bottom))
-                .frame(height: 5)
-                .padding(.bottom, 2)
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(items) { item in
-                    Button { navigator.show(.item(item.id, among: place)) } label: {
-                        VStack(spacing: 0) {
-                            Text(item.product.displayName)
-                                .watchFont(14, .semibold)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.8)
-                            Text(item.expiryDate.time(.until).plainLabel)
-                                .watchFont(14, .semibold)
-                                .foregroundStyle(item.consumptionUrgency.watchColor)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(item.product.displayName)
-                    .accessibilityValue(item.expiryDate.time(.until).spoken)
-                }
-                if items.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                CornerButton(title: "Add", systemImage: "plus") { navigator.show(.recent(place)) }
             }
         }
+        .watchTitle(place.rawValue, color: place.watchColor)
     }
 }
