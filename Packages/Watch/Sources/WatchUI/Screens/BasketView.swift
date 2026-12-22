@@ -40,7 +40,9 @@ struct BasketView: View {
     private func row(for item: ShoppingItem) -> some View {
         Button { navigator.show(.basketDate(item.id)) } label: {
             WatchRow(icon: item.product?.category.icon, name: item.watchName) {
-                PlaceLabel(place: item.storageLocation)
+                if let place = item.storageLocation {
+                    PlaceLabel(place: place)
+                }
             } accessory: {
                 if item.storageLocation != nil {
                     DatePill(date: store.kitchen.expiryDate(for: item))
