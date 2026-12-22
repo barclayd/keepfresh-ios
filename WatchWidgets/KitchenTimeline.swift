@@ -33,7 +33,9 @@ struct KitchenTimeline: TimelineProvider {
         let midnights = (1...Self.daysAhead).compactMap { day in
             Calendar.current.date(byAdding: .day, value: day, to: Calendar.current.startOfDay(for: now.date))
         }
-        let entries = [now] + midnights.map { KitchenEntry(date: $0, kitchen: now.kitchen) }
+        // The shopping card goes back to the plain list once a shop has clearly been abandoned.
+        let shopEnds = now.kitchen.shoppingNowDates.map(\.end).filter { $0 > now.date }
+        let entries = [now] + (midnights + shopEnds).sorted().map { KitchenEntry(date: $0, kitchen: now.kitchen) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
@@ -49,7 +51,7 @@ extension Kitchen {
     /// From the day before the next thing expires until the end of its last day.
     var useSoonDates: [DateInterval] {
         let calendar = Calendar.current
-        return inventory.prefix(3).compactMap { item in
+        let dates = inventory.lazy.compactMap { item -> DateInterval? in
             let lastDay = calendar.startOfDay(for: item.expiryDate)
             guard
                 let start = calendar.date(byAdding: .day, value: -1, to: lastDay),
@@ -57,6 +59,7 @@ extension Kitchen {
             else { return nil }
             return DateInterval(start: start, end: end)
         }
+        return Array(dates.filter { $0.end > .now }.prefix(3))
     }
 
     /// While a shop is under way, and not for long after if it was never finished.
@@ -66,6 +69,6 @@ extension Kitchen {
     }
 
     func isShopping(on date: Date) -> Bool {
-        shoppingNowDates.contains { $0.contains(date) }
+        shoppingNowDates.contains { $0.start <= date && date < $0.end }
     }
 }

@@ -64,7 +64,7 @@ private struct UseSoonView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(item.product.displayName), \(left.spoken)")
         } else {
-            NothingLeftView(family: family)
+            NothingLeftView(kitchen: entry.kitchen, family: family)
                 .widgetURL(KitchenLink.today.url)
         }
     }
@@ -110,7 +110,16 @@ private struct UseSoonCard: View {
 }
 
 struct NothingLeftView: View {
+    let kitchen: Kitchen
     let family: WidgetFamily
+
+    private var hasLoaded: Bool {
+        kitchen.refreshedAt != nil
+    }
+
+    private var title: LocalizedStringKey {
+        hasLoaded ? "All used up" : "Open KeepFresh"
+    }
 
     var body: some View {
         switch family {
@@ -118,12 +127,12 @@ struct NothingLeftView: View {
             AvocadoMark().padding(6).containerBackground(.clear, for: .widget)
         case .accessoryCorner:
             AvocadoMark()
-                .widgetLabel("All used up")
+                .widgetLabel(title)
                 .containerBackground(.clear, for: .widget)
         case .accessoryInline:
-            Label("All used up", systemImage: "leaf").containerBackground(.clear, for: .widget)
+            Label(title, systemImage: "leaf").containerBackground(.clear, for: .widget)
         default:
-            AllUsedUpCard(title: "All used up", message: "Nothing left to eat")
+            AllUsedUpCard(title: title, message: hasLoaded ? "Nothing left to eat" : "To bring your kitchen over")
                 .containerBackground(for: .widget) {
                     CardBackground(colors: [Color(watch: 0x243140), Color(watch: 0x151D26)])
                 }

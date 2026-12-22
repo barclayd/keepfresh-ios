@@ -26,7 +26,7 @@ private struct NextThreeView: View {
 
     var body: some View {
         if entry.kitchen.inventory.isEmpty {
-            NothingLeftView(family: .accessoryRectangular)
+            NothingLeftView(kitchen: entry.kitchen, family: .accessoryRectangular)
         } else {
             VStack(spacing: 2) {
                 BrandLine()

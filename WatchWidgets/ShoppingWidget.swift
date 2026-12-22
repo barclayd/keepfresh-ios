@@ -98,7 +98,10 @@ private struct ShoppingView: View {
         if entry.kitchen.isShopping(on: entry.date), let next = entry.kitchen.nextToBuy() {
             NextToBuyCard(item: next, kitchen: entry.kitchen)
         } else if entry.kitchen.leftToBuy.isEmpty {
-            AllUsedUpCard(title: "Nothing to buy", message: "Your shopping list is empty")
+            let hasLoaded = entry.kitchen.refreshedAt != nil
+            AllUsedUpCard(
+                title: hasLoaded ? "Nothing to buy" : "Open KeepFresh",
+                message: hasLoaded ? "Your shopping list is empty" : "To bring your list over")
                 .containerBackground(for: .widget) {
                     CardBackground(colors: [Color(watch: 0x243140), Color(watch: 0x151D26)])
                 }
