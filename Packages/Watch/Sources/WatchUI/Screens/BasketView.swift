@@ -85,10 +85,10 @@ struct BasketDateView: View {
     let id: ShoppingItem.ID
 
     var body: some View {
-        if let item = store.kitchen.basket.first(where: { $0.id == id }) {
+        if let item = store.kitchen.shoppingItem(id: id), item.isInBasket {
             Editor(item: item, date: store.kitchen.expiryDate(for: item))
         } else {
-            Color.clear
+            Color.clear.onAppear { navigator.leave(.basketDate(id)) }
         }
     }
 

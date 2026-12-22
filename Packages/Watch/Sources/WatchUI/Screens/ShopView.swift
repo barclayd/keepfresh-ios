@@ -12,13 +12,16 @@ struct ShopView: View {
 
     var body: some View {
         let kitchen = store.kitchen
-        let current = kitchen.shopping.first { $0.id == currentID && !$0.isInBasket } ?? kitchen.nextToBuy()
+        let chosen = currentID.flatMap(kitchen.shoppingItem(id:))
+        let current = chosen?.isInBasket == false ? chosen : kitchen.nextToBuy()
 
         Group {
             if let current {
                 item(current, next: kitchen.nextToBuy(after: current.id))
                     .id(current.id)
                     .transition(.push(from: .trailing))
+            } else if kitchen.refreshedAt == nil, kitchen.shopping.isEmpty {
+                NotLoadedScreen()
             } else if kitchen.shopping.isEmpty {
                 EmptyScreen(title: "Your list is clear", message: "") {
                     Button("Add items", systemImage: "plus") { navigator.replaceTop(with: .add) }

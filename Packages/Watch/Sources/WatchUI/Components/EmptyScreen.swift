@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKitchen
 
 struct EmptyScreen<Action: View>: View {
     let title: String
@@ -42,11 +43,20 @@ extension EmptyScreen where Action == EmptyView {
     }
 }
 
-/// Shown until the iPhone has handed over a sign-in for the first time.
-struct NeedsPhoneScreen: View {
+/// Shown until the kitchen has been fetched for the first time, so nobody is told it's empty before we know.
+struct NotLoadedScreen: View {
+    @Environment(KitchenStore.self) private var store
+
     var body: some View {
-        EmptyScreen(
-            title: "Nearly there",
-            message: "Open KeepFresh on your iPhone to bring your kitchen over.")
+        switch store.status {
+        case .ready, .refreshing:
+            ProgressView()
+        case .needsPhone:
+            EmptyScreen(
+                title: "Nearly there",
+                message: "Open KeepFresh on your iPhone to bring your kitchen over.")
+        case .offline, .failed:
+            EmptyScreen(title: "No connection", message: "KeepFresh will try again when you next open it.")
+        }
     }
 }

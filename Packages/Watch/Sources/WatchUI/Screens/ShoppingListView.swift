@@ -27,8 +27,8 @@ struct ShoppingListView: View {
     private var content: some View {
         let kitchen = store.kitchen
 
-        if kitchen.refreshedAt == nil, store.status == .needsPhone {
-            NeedsPhoneScreen()
+        if kitchen.refreshedAt == nil, kitchen.shopping.isEmpty {
+            NotLoadedScreen()
         } else if kitchen.shopping.isEmpty {
             EmptyScreen(title: "Your list is clear", message: "") {
                 Button("Add items", systemImage: "plus") { navigator.show(.add) }

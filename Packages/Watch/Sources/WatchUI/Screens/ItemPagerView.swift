@@ -9,9 +9,11 @@ struct ItemPagerView: View {
     @Environment(Navigator.self) private var navigator
     @State private var selection: InventoryItem.ID
 
+    let id: InventoryItem.ID
     let place: StorageLocation?
 
     init(startingAt id: InventoryItem.ID, among place: StorageLocation?) {
+        self.id = id
         _selection = State(initialValue: id)
         self.place = place
     }
@@ -29,7 +31,7 @@ struct ItemPagerView: View {
         .tabViewStyle(.verticalPage)
         .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: items.map(\.id), initial: true) { _, ids in
-            if !ids.contains(selection) { navigator.goBack() }
+            if !ids.contains(selection) { navigator.leave(.item(id, among: place)) }
         }
     }
 }
@@ -108,7 +110,7 @@ struct ShoppingNameView: View {
     let id: ShoppingItem.ID
 
     var body: some View {
-        if let item = store.kitchen.shopping.first(where: { $0.id == id }) {
+        if let item = store.kitchen.shoppingItem(id: id) {
             FullNameView(product: item.product, name: item.product?.name ?? item.watchName)
         }
     }

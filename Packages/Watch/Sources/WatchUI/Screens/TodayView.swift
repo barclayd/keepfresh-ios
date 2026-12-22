@@ -37,12 +37,7 @@ struct TodayView: View {
                 StaleNote()
             }
         } else if store.kitchen.refreshedAt == nil {
-            switch store.status {
-            case .ready, .refreshing: ProgressView()
-            case .needsPhone: NeedsPhoneScreen()
-            case .offline, .failed:
-                EmptyScreen(title: "No connection", message: "KeepFresh will try again when you next open it.")
-            }
+            NotLoadedScreen()
         } else {
             EmptyScreen(title: "All used up", message: "Nothing left to eat")
         }

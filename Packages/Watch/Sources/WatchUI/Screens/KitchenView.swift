@@ -12,8 +12,8 @@ struct KitchenView: View {
 
     var body: some View {
         Group {
-            if store.kitchen.refreshedAt == nil, store.status == .needsPhone {
-                NeedsPhoneScreen()
+            if store.kitchen.refreshedAt == nil, store.kitchen.inventory.isEmpty {
+                NotLoadedScreen()
             } else {
                 ScrollView {
                     VStack(spacing: 4) {

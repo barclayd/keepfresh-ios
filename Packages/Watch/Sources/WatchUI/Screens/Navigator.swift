@@ -45,6 +45,12 @@ final class Navigator {
         _ = path.popLast()
     }
 
+    /// Goes back from a screen that has nothing left to show, wherever it is in the path.
+    func leave(_ route: Route) {
+        guard let index = path.lastIndex(of: route) else { return }
+        path.removeSubrange(index...)
+    }
+
     /// Links from widgets: `keepfresh://watch/shop`, `keepfresh://watch/item/42`.
     func open(_ url: URL) {
         guard let link = KitchenLink(url) else { return }
