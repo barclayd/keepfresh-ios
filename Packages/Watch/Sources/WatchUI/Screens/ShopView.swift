@@ -3,23 +3,30 @@ import SwiftUI
 import WatchKitchen
 
 /// One thing to find at a time, in the order the kitchen's places are laid out. The edge fills as the basket does.
+///
+/// It's one screen from start to finish: the ring, title and buttons stay where they are as things are found, and only
+/// the pictures and words change.
 struct ShopView: View {
     @Environment(KitchenStore.self) private var store
     @Environment(Navigator.self) private var navigator
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Namespace private var pictures
     @State private var currentID: ShoppingItem.ID?
     @State private var ticks = 0
 
     var body: some View {
         let kitchen = store.kitchen
         let chosen = currentID.flatMap(kitchen.shoppingItem(id:))
-        let current = chosen?.isInBasket == false ? chosen : kitchen.nextToBuy()
+        let toFind = chosen?.isInBasket == false ? chosen : kitchen.nextToBuy()
+        // The last thing found stays up while the ring closes.
+        let current = toFind ?? chosen
+        let isDone = toFind == nil && !kitchen.basket.isEmpty
 
-        Group {
+        // Not a `Group`, which would give each item a ring and background of its own.
+        ZStack {
             if let current {
                 item(current, next: kitchen.nextToBuy(after: current.id))
-                    .id(current.id)
-                    .transition(.push(from: .trailing))
+                    .allowsHitTesting(!isDone)
             } else if kitchen.refreshedAt == nil, kitchen.shopping.isEmpty {
                 NotLoadedScreen()
             } else if kitchen.shopping.isEmpty {
@@ -46,13 +53,20 @@ struct ShopView: View {
                         startRadius: 0,
                         endRadius: 280.scaled)
                 }
+                .animation(.smooth(duration: 0.5), value: current.storageLocation)
             }
         }
         .navigationBarBackButtonHidden(isLuminanceReduced)
         .toolbar {
-            if !kitchen.basket.isEmpty, current != nil, !isLuminanceReduced {
+            // There from the start, so that the first item found doesn't push the time and the title aside.
+            if current != nil, !isLuminanceReduced {
                 ToolbarItem(placement: .topBarTrailing) {
-                    CornerButton(title: "Finish shop", systemImage: "basket") { navigator.show(.basket) }
+                    CornerButton(
+                        title: "Finish shop",
+                        systemImage: "basket",
+                        foreground: kitchen.basket.isEmpty ? .watchSecondary.opacity(0.6) : .white)
+                    { navigator.show(.basket) }
+                        .disabled(kitchen.basket.isEmpty)
                 }
             }
         }
@@ -60,8 +74,10 @@ struct ShopView: View {
             current?.storageLocation.watchTitle ?? "",
             color: current?.storageLocation.watchColor ?? .white)
         .sensoryFeedback(.impact(weight: .light), trigger: ticks)
-        .onChange(of: current?.id, initial: true) { _, id in
-            if id == nil, !kitchen.basket.isEmpty { navigator.replaceTop(with: .basket) }
+        .task(id: isDone) {
+            guard isDone else { return }
+            if current != nil { try? await Task.sleep(for: .seconds(0.8)) }
+            if !Task.isCancelled { navigator.replaceTop(with: .basket) }
         }
     }
 
@@ -82,7 +98,7 @@ struct ShopView: View {
                 trailingColor: place.watchColor),
             showFullName: { navigator.show(.shoppingName(item.id)) })
         {
-            GroceryPicture(item.product?.category.icon)
+            picture(of: item)
         } side: {
             if let next {
                 Button { skip(to: next) } label: {
@@ -90,7 +106,7 @@ struct ShopView: View {
                         Text("Next")
                             .font(.system(size: max(13.scaled, 11), design: .rounded))
                             .foregroundStyle(Color.watchSecondary)
-                        GroceryPicture(next.product?.category.icon)
+                        picture(of: next)
                             .frame(width: 38.scaled, height: 38.scaled)
                             .opacity(0.75)
                     }
@@ -101,6 +117,7 @@ struct ShopView: View {
                 .buttonStyle(.plain)
                 .opacity(isLuminanceReduced ? 0 : 1)
                 .accessibilityLabel("Skip to \(next.watchName)")
+                .transition(.opacity)
             } else {
                 Color.clear
             }
@@ -113,11 +130,20 @@ struct ShopView: View {
 
             Button { putInBasket(item, next: next) } label: {
                 Image(systemName: "checkmark")
+                    .symbolEffect(.bounce, value: ticks)
             }
             .buttonStyle(PillButtonStyle(background: place.watchColor, foreground: .watchOpenText))
             .handGestureShortcut(.primaryAction)
             .accessibilityLabel("Put \(item.watchName) in basket")
         }
+    }
+
+    /// The next picture grows into place as the one before it leaves.
+    private func picture(of item: ShoppingItem) -> some View {
+        GroceryPicture(item.product?.category.icon)
+            .matchedGeometryEffect(id: item.id, in: pictures)
+            .id(item.id)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
     }
 
     private func skip(to next: ShoppingItem) {
@@ -128,7 +154,7 @@ struct ShopView: View {
         ticks += 1
         withAnimation(.snappy) {
             store.setInBasket(true, item)
-            currentID = next?.id
+            currentID = next?.id ?? item.id
         }
     }
 }

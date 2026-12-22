@@ -33,7 +33,7 @@ struct HeroCanvas<Picture: View, Side: View, Buttons: View>: View {
 
                 Button { showFullName?() } label: {
                     VStack(alignment: .leading, spacing: 1) {
-                        HeroName(name: name, unit: unit)
+                        RisingWords(words: name) { HeroName(name: name, unit: unit) }
                         detail
                             .font(.system(size: max(14 * unit, 12), design: .rounded))
                             .foregroundStyle(Color.watchSecondary)
@@ -96,16 +96,39 @@ struct HeroDetail: View {
                     .foregroundStyle(place.watchColor)
                     .accessibilityLabel(place.rawValue)
             }
-            Text(text)
-                .lineLimit(1)
+            RisingWords(words: text) { Text(text).lineLimit(1) }
             if let trailing {
                 Spacer(minLength: 4)
                 Text(trailing)
                     .fontWeight(.semibold)
                     .monospacedDigit()
                     .foregroundStyle(trailingColor)
+                    .contentTransition(.numericText())
                     .fixedSize()
             }
+        }
+    }
+}
+
+/// New words rise into place as the old ones leave.
+///
+/// A container rather than a modifier: a modifier's content is shared, so the words on their way out would change too.
+private struct RisingWords<Words: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let words: String
+    @ViewBuilder let content: Words
+
+    var body: some View {
+        let travel: CGFloat = reduceMotion ? 0 : 10
+
+        ZStack(alignment: .leading) {
+            content
+                .id(words)
+                .transition(.asymmetric(
+                    insertion: .offset(y: travel).combined(with: .opacity)
+                        .animation(.smooth(duration: 0.35).delay(0.08)),
+                    removal: .offset(y: -travel).combined(with: .opacity)
+                        .animation(.easeOut(duration: 0.14))))
         }
     }
 }
