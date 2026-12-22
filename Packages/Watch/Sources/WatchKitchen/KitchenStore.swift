@@ -251,7 +251,7 @@ public final class KitchenStore {
     private func loadRecent() async {
         guard let history = try? await api.getInventoryHistory(cursor: nil), !history.isEmpty else { return }
         for item in history.sorted(by: { $0.updatedAt < $1.updatedAt }) {
-            kitchen.remember(item.product)
+            kitchen.remember(item.product, keptIn: item.storageLocation)
         }
         save()
     }

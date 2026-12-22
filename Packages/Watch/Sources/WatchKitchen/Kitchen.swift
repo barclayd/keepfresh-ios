@@ -9,6 +9,8 @@ public struct Kitchen: Codable, Sendable {
     public internal(set) var shopping: [ShoppingItem] = []
     /// Things finished or bought before, offered as one-tap additions to the list.
     public internal(set) var recent: [Product] = []
+    /// Where each recent product was last kept, by product ID.
+    var recentPlaces: [Int: StorageLocation] = [:]
     public internal(set) var shelfLives: [Int: InventorySuggestionsResponse] = [:]
     public internal(set) var shopStartedAt: Date?
     public internal(set) var refreshedAt: Date?
@@ -83,6 +85,11 @@ public struct Kitchen: Codable, Sendable {
         return Calendar.current.date(byAdding: .day, value: days, to: now)
     }
 
+    /// Where a product was last kept, or where that kind of food usually goes.
+    public func usualPlace(for product: Product) -> StorageLocation? {
+        recentPlaces[product.id] ?? shelfLives[product.category.id]?.recommendedStorageLocation
+    }
+
     // MARK: Changing
 
     /// Ticks or unticks something in the shop. Nothing is sent until the shop is finished.
@@ -127,7 +134,7 @@ public struct Kitchen: Codable, Sendable {
             request: UpdateInventoryItemRequest(
                 status: wastePercentage == 0 ? .consumed : .discarded,
                 percentageRemaining: Double(wastePercentage)))))
-        remember(item.product)
+        remember(item.product, keptIn: item.storageLocation)
 
         let hasMore = inventory.contains { $0.product.category.id == item.product.category.id }
         if wastePercentage == 0, !hasMore, shoppingItem(for: item.product) == nil {
@@ -192,18 +199,20 @@ public struct Kitchen: Codable, Sendable {
         for item in basket where item.storageLocation == nil {
             outbox.append(PendingChange(.completeShopping(id: item.id)))
         }
-        for product in food.compactMap(\.product) {
-            remember(product)
+        for item in food {
+            if let product = item.product { remember(product, keptIn: item.storageLocation) }
         }
 
         shopping.removeAll(where: \.isInBasket)
         shopStartedAt = nil
     }
 
-    mutating func remember(_ product: Product) {
+    mutating func remember(_ product: Product, keptIn place: StorageLocation?) {
+        if let place { recentPlaces[product.id] = place }
         recent.removeAll { $0.id == product.id }
         recent.insert(product, at: 0)
         recent = Array(recent.prefix(30))
+        recentPlaces = recentPlaces.filter { id, _ in recent.contains { $0.id == id } }
     }
 
     private mutating func appendToList(title: String?, product: Product?, request: AddShoppingItemRequest, now: Date) {
