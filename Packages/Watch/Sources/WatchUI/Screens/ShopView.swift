@@ -73,14 +73,12 @@ struct ShopView: View {
     private func item(_ item: ShoppingItem, next: ShoppingItem?) -> some View {
         let kitchen = store.kitchen
         let place = item.storageLocation
-        let shared = kitchen.shoppingRoute.filter { $0.storageLocation == place }
-        let found = shared.count { $0.isInBasket }
 
         return HeroCanvas(
             name: item.watchName,
             detail: HeroDetail(
                 text: item.watchDetail,
-                trailing: "\(found)/\(shared.count)",
+                trailing: "\(kitchen.basket.count)/\(kitchen.shopping.count)",
                 trailingColor: place.watchColor),
             showFullName: { navigator.show(.shoppingName(item.id)) })
         {
