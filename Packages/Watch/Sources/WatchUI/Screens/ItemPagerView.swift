@@ -32,7 +32,18 @@ struct ItemPagerView: View {
         .scrollIndicators(navigator.sheet == nil ? .automatic : .hidden)
         .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: items.map(\.id), initial: true) { _, ids in
-            if !ids.contains(selection) { navigator.leave(.item(id, among: place)) }
+            guard !ids.contains(selection) else { return }
+            // Something added on the watch gets its real number once the server has it.
+            if let current = store.kitchen.item(selection)?.id, ids.contains(current) {
+                selection = current
+            } else {
+                navigator.leave(.item(id, among: place))
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                CornerButton(title: "Details", systemImage: "ellipsis") { navigator.show(.itemDetails(selection)) }
+            }
         }
     }
 }
@@ -48,8 +59,13 @@ private struct ItemView: View {
 
         HeroCanvas(
             name: item.product.displayName,
-            detail: HeroDetail(place: item.storageLocation, text: item.product.watchDetail),
-            showFullName: { navigator.show(.itemName(item.id)) })
+            // The size is the first thing to go when there isn't room for it all.
+            detail: ViewThatFits(in: .horizontal) {
+                ForEach([item.product.watchDetail, item.product.brand.name], id: \.self) { text in
+                    HeroDetail(place: item.storageLocation, text: text, predictedUse: item.predictedUse)
+                }
+            },
+            showFullName: { navigator.show(.itemDetails(item.id)) })
         {
             GroceryPicture(item.product.category.icon)
                 .saturation(hasExpired ? 0.35 : 1)
@@ -59,6 +75,12 @@ private struct ItemView: View {
             if item.canBeOpened {
                 Button("Open") { navigator.sheet = .open(item) }
                     .buttonStyle(.pill)
+            } else if let next = item.nextStorageLocation {
+                Button { navigator.sheet = .move(item, to: next) } label: {
+                    PlaceButtonLabel(place: next, meaning: .moveHere)
+                }
+                .buttonStyle(.pill)
+                .accessibilityLabel("Move to \(next.rawValue.lowercased())")
             }
             Button("Done", systemImage: "checkmark") { navigator.sheet = .finish(item) }
                 .buttonStyle(.pillDone)
@@ -93,16 +115,73 @@ struct HeroNumber: View {
     }
 }
 
-/// The whole name, however long, for when there wasn't room for it.
-struct ItemNameView: View {
+/// The whole name, however long, with what there wasn't room for and the other places it could go.
+struct ItemDetailsView: View {
     @Environment(KitchenStore.self) private var store
+    @Environment(Navigator.self) private var navigator
     let id: InventoryItem.ID
 
     var body: some View {
         if let item = store.kitchen.item(id) {
-            FullNameView(product: item.product, name: item.product.name)
-                .overlay { EdgeRing(progress: item.timeLeft(), color: item.consumptionUrgency.watchColor) }
+            FullNameView(product: item.product, name: item.product.name) {
+                if let predictedUse = item.predictedUse {
+                    HStack {
+                        Text("Predicted use")
+                        Spacer(minLength: 4)
+                        PredictedUse(percentage: predictedUse)
+                    }
+                    .watchFont(14)
+                    .padding(.top, 4)
+                }
+                VStack(spacing: 4) {
+                    ForEach(StorageLocation.allCases.filter { $0 != item.storageLocation }) { place in
+                        moveButton(for: item, to: place)
+                    }
+                }
+                .padding(.horizontal, -6)
+                .padding(.top, 6)
+            }
+            .overlay { EdgeRing(progress: item.timeLeft(), color: item.consumptionUrgency.watchColor) }
+        } else {
+            Color.clear.onAppear { navigator.leave(.itemDetails(id)) }
         }
+    }
+
+    private func moveButton(for item: InventoryItem, to place: StorageLocation) -> some View {
+        let newDate = store.kitchen.expiryDate(moving: item, to: place)
+        let isLongerLasting = store.kitchen.longerLastingPlace(for: item) == place
+
+        return Button { navigator.sheet = .move(item, to: place) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: place.icon)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(place.watchColor)
+                    .frame(width: 20)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Move to \(place.rawValue.lowercased())")
+                        .watchFont(15, .semibold)
+                    if let newDate {
+                        HStack(spacing: 3) {
+                            if isLongerLasting {
+                                Image(systemName: "sparkle")
+                                    .foregroundStyle(Color.watchSparkle)
+                                    .accessibilityHidden(true)
+                            }
+                            Text("Lasts until \(newDate.formatted(.dateTime.day().month(.abbreviated)))")
+                                .foregroundStyle(isLongerLasting ? .white : Color.watchSecondary)
+                        }
+                        .watchFont(13)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .frame(minHeight: 46)
+        }
+        .buttonStyle(CardButtonStyle(color: place.watchColor.opacity(0.18)))
     }
 }
 
@@ -112,14 +191,15 @@ struct ShoppingNameView: View {
 
     var body: some View {
         if let item = store.kitchen.shoppingItem(id: id) {
-            FullNameView(product: item.product, name: item.product?.name ?? item.watchName)
+            FullNameView(product: item.product, name: item.product?.name ?? item.watchName) { EmptyView() }
         }
     }
 }
 
-private struct FullNameView: View {
+private struct FullNameView<More: View>: View {
     let product: Product?
     let name: String
+    @ViewBuilder var more: More
 
     var body: some View {
         ScrollView {
@@ -135,6 +215,7 @@ private struct FullNameView: View {
                         .watchFont(14)
                         .foregroundStyle(Color.watchSecondary)
                 }
+                more
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)

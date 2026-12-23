@@ -117,7 +117,7 @@ public final class UsageGenerator {
         } catch {
             print("Usage prediction error: \(error)")
             state = .error
-            percentagePrediction = calculateFallbackPrediction(predictions: predictions)
+            percentagePrediction = predictions.usagePercentageFromHistory
         }
     }
 
@@ -325,34 +325,5 @@ public final class UsageGenerator {
         analysis += ". Maximum realistic consumption: ~\(maxRealistic)%"
 
         return analysis
-    }
-
-    private func calculateFallbackPrediction(predictions: InventoryPredictionsResponse) -> Int {
-        if predictions.productHistory.purchaseCount > 0 {
-            if let medianUsage = predictions.productHistory.medianUsage {
-                return Int(medianUsage.rounded())
-            }
-            if let averageUsage = predictions.productHistory.averageUsage {
-                return Int(averageUsage.rounded())
-            }
-        }
-
-        if predictions.categoryHistory.purchaseCount >= 3 {
-            if let medianUsage = predictions.categoryHistory.medianUsage {
-                return Int(medianUsage.rounded())
-            }
-            if let averageUsage = predictions.categoryHistory.averageUsage {
-                return Int(averageUsage.rounded())
-            }
-        }
-
-        if let medianUsage = predictions.userBaseline.medianUsage {
-            return Int(medianUsage.rounded())
-        }
-        if let averageUsage = predictions.userBaseline.averageUsage {
-            return Int(averageUsage.rounded())
-        }
-
-        return 50
     }
 }

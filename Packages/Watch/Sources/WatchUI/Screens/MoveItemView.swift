@@ -2,7 +2,7 @@ import Models
 import SwiftUI
 import WatchKitchen
 
-/// Confirms a move that a notification suggested, with the date the food will last until in its new place.
+/// Confirms a move, with the date the food will last until in its new place.
 struct MoveItemView: View {
     @Environment(KitchenStore.self) private var store
     @Environment(\.dismiss) private var dismiss

@@ -4,11 +4,11 @@ import SwiftUI
 /// The full-screen layout shared by an item and the shop: a picture and a number, a name, then buttons.
 ///
 /// The name gets whatever is left between the picture and the buttons, so however long it is, neither of them moves.
-struct HeroCanvas<Picture: View, Side: View, Buttons: View>: View {
+struct HeroCanvas<Detail: View, Picture: View, Side: View, Buttons: View>: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     let name: String
-    let detail: HeroDetail
+    let detail: Detail
     var showFullName: (() -> Void)?
     @ViewBuilder var picture: Picture
     @ViewBuilder var side: Side
@@ -87,6 +87,7 @@ struct HeroDetail: View {
     let text: String
     var trailing: String?
     var trailingColor: Color = .white
+    var predictedUse: Int?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -105,6 +106,10 @@ struct HeroDetail: View {
                     .foregroundStyle(trailingColor)
                     .contentTransition(.numericText())
                     .fixedSize()
+            }
+            if let predictedUse {
+                Spacer(minLength: 4)
+                PredictedUse(percentage: predictedUse)
             }
         }
     }
