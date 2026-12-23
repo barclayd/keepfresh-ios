@@ -3,7 +3,8 @@ import SwiftUI
 
 /// A picture, a name of up to three lines, a line about it, and something at the end that never gives up its space.
 ///
-/// Where a small watch or large text would leave the name too narrow, the picture moves down beside the detail.
+/// Where a small watch or large text would leave the name too narrow, the picture moves down beside the detail, or
+/// shrinks if there is no detail.
 struct WatchRow<Detail: View, Accessory: View>: View {
     @ScaledMetric private var textScale: CGFloat = 1
 
@@ -17,10 +18,19 @@ struct WatchRow<Detail: View, Accessory: View>: View {
     private var isNarrow: Bool { WatchScale.screenWidth / textScale < 180 }
 
     var body: some View {
-        HStack(spacing: 6) {
-            if !isNarrow {
+        Group(subviews: detail) { detail in
+            row(detail: detail)
+        }
+    }
+
+    private func row(detail: SubviewsCollection) -> some View {
+        let isPictureBelow = isNarrow && !detail.isEmpty
+        let pictureSize: CGFloat = isNarrow ? 20 : 32
+
+        return HStack(spacing: 6) {
+            if !isPictureBelow {
                 GroceryPicture(icon)
-                    .frame(width: 32, height: 32)
+                    .frame(width: pictureSize, height: pictureSize)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(name)
@@ -29,15 +39,17 @@ struct WatchRow<Detail: View, Accessory: View>: View {
                     .minimumScaleFactor(0.85)
                     .truncationMode(.tail)
                     .foregroundStyle(.white)
-                HStack(spacing: 4) {
-                    if isNarrow {
-                        GroceryPicture(icon)
-                            .frame(width: 18, height: 18)
+                if !detail.isEmpty {
+                    HStack(spacing: 4) {
+                        if isPictureBelow {
+                            GroceryPicture(icon)
+                                .frame(width: 18, height: 18)
+                        }
+                        detail
+                            .watchFont(13)
+                            .lineLimit(1)
+                            .foregroundStyle(Color.watchSecondary)
                     }
-                    detail
-                        .watchFont(13)
-                        .lineLimit(1)
-                        .foregroundStyle(Color.watchSecondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,18 +67,18 @@ struct WatchRow<Detail: View, Accessory: View>: View {
 struct PlaceLabel: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
-    let place: StorageLocation?
+    let place: StorageLocation
     var text: String?
 
     var body: some View {
         HStack(spacing: 4) {
             if !isLuminanceReduced {
-                Image(systemName: place.watchIcon)
+                Image(systemName: place.icon)
                     .imageScale(.small)
                     .foregroundStyle(place.watchColor)
                     .accessibilityHidden(text != nil)
             }
-            Text(text ?? place.watchTitle)
+            Text(text ?? place.rawValue)
         }
     }
 }

@@ -86,7 +86,9 @@ struct ShoppingListView: View {
     private func row(for item: ShoppingItem) -> some View {
         Button { store.setInBasket(true, item) } label: {
             WatchRow(icon: item.product?.category.icon, name: item.watchName) {
-                PlaceLabel(place: item.storageLocation)
+                if let place = item.storageLocation {
+                    PlaceLabel(place: place)
+                }
             } accessory: {
                 Circle()
                     .strokeBorder(item.storageLocation.watchColor, lineWidth: 2.5)

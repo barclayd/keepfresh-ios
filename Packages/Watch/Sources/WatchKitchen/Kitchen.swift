@@ -148,6 +148,13 @@ public struct Kitchen: Codable, Sendable {
         }
     }
 
+    /// Puts everything in the basket back on the list.
+    mutating func cancelShop() {
+        for item in basket {
+            setInBasket(false, id: item.id)
+        }
+    }
+
     mutating func setExpiryDate(_ date: Date, shoppingID id: ShoppingItem.ID) {
         let id = currentID(id)
         guard let index = shopping.firstIndex(where: { $0.id == id }) else { return }

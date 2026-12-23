@@ -71,10 +71,6 @@ public nonisolated extension StorageLocation? {
     var watchTitle: String {
         self?.rawValue ?? "Other"
     }
-
-    var watchIcon: String {
-        self?.icon ?? "bag"
-    }
 }
 
 nonisolated extension ConsumptionUrgency {

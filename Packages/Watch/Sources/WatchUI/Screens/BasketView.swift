@@ -8,9 +8,12 @@ struct BasketView: View {
     @Environment(KitchenStore.self) private var store
     @Environment(Navigator.self) private var navigator
     @State private var added: [ShoppingItem] = []
+    @State private var isCancelling = false
+    /// What was in the basket when the shop was cancelled, which stays up while this screen leaves.
+    @State private var cancelled: [ShoppingItem]?
 
     var body: some View {
-        let basket = store.kitchen.basket
+        let basket = cancelled ?? store.kitchen.basket
 
         Group {
             if !added.isEmpty {
@@ -32,15 +35,35 @@ struct BasketView: View {
                     .handGestureShortcut(.primaryAction)
                 }
                 .watchTitle("\(basket.count) to add", color: .watchDone)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        CornerButton(title: "Cancel shop", systemImage: "xmark", foreground: .watchCritical) {
+                            isCancelling = true
+                        }
+                    }
+                }
+                .alert("Cancel shop?", isPresented: $isCancelling) {
+                    Button("Cancel shop", role: .destructive) {
+                        cancelled = basket
+                        store.cancelShop()
+                        navigator.leaveShop()
+                    }
+                    Button("Keep shopping", role: .cancel) {}
+                } message: {
+                    Text("Everything in your basket goes back on your list.")
+                }
             }
         }
         .navigationBarBackButtonHidden(!added.isEmpty)
+        .sensoryFeedback(.impact(weight: .light), trigger: cancelled != nil)
     }
 
     private func row(for item: ShoppingItem) -> some View {
         Button { navigator.show(.basketDate(item.id)) } label: {
             WatchRow(icon: item.product?.category.icon, name: item.watchName) {
-                PlaceLabel(place: item.storageLocation)
+                if let place = item.storageLocation {
+                    PlaceLabel(place: place)
+                }
             } accessory: {
                 if item.storageLocation != nil {
                     DatePill(date: store.kitchen.expiryDate(for: item))

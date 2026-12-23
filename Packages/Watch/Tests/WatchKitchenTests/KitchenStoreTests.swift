@@ -140,6 +140,23 @@ struct KitchenStoreTests {
         #expect(store.kitchen.shoppingRoute.map(\.id) == [4, 3, 2, 1])
     }
 
+    @Test("Cancelling a shop puts the basket back on the list")
+    func cancellingAShopPutsTheBasketBackOnTheList() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread"), .sample(3, "Peas")])
+        let store = store(server)
+        await store.refresh()
+        store.setInBasket(true, store.kitchen.shopping[0])
+        file.addTick(id: 2)
+        store.cancelShop()
+        await store.refresh()
+
+        #expect(store.kitchen.leftToBuy.map(\.id) == [1, 2, 3])
+        #expect(store.kitchen.shopStartedAt == nil)
+        #expect(store.kitchen.shopping.allSatisfy { $0.expiryDate == nil })
+        #expect(file.load().basket.isEmpty)
+        #expect(server[\.sessions].isEmpty)
+    }
+
     @Test("Finishing a shop only takes what is in the basket")
     func finishingAShopOnlyTakesWhatIsInTheBasket() async {
         let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread")])
