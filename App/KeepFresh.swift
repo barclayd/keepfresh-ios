@@ -23,6 +23,7 @@ struct KeepFreshApp: App {
     @State var recentlyConsumed: RecentlyConsumed = .init()
     @State var pushNotifications = PushNotifications.shared
     @State var watch = WatchLink.shared
+    @State private var hasLoaded = false
 
     init() {
         FontRegistration.registerFonts()
@@ -50,6 +51,7 @@ struct KeepFreshApp: App {
                         group.addTask { await shopping.fetchItems() }
                         group.addTask { await recentlyConsumed.fetchItems() }
                     }
+                    hasLoaded = true
 
                     await GenmojiConfettiCache.prefetch(modelContext: modelContext)
 
@@ -67,7 +69,11 @@ struct KeepFreshApp: App {
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    guard phase == .active, shopping.shoppingMode == .active else { return }
+                    guard phase == .active else { return }
+                    if hasLoaded {
+                        Task { await fetchAgain() }
+                    }
+                    guard shopping.shoppingMode == .active else { return }
                     shopping.prepareActivityImages()
                     Task { await ShoppingActivityController.shared.update() }
                 }
@@ -84,11 +90,7 @@ struct KeepFreshApp: App {
                     }
                 }
                 .onChange(of: watch.kitchenChanges) {
-                    Task {
-                        async let inventoryFetch: Void = inventory.fetchItems()
-                        async let shoppingFetch: Void = shopping.fetchItems()
-                        _ = await (inventoryFetch, shoppingFetch)
-                    }
+                    Task { await fetchAgain() }
                 }
                 .onChange(of: pushNotifications.pendingNotification) { _, notification in
                     guard let notification else { return }
@@ -164,6 +166,13 @@ struct KeepFreshApp: App {
                     }
                 }
         }
+    }
+
+    /// Picks up what was changed on the watch, or by anyone else while the app was closed.
+    private func fetchAgain() async {
+        async let inventoryFetch: Void = inventory.fetchItems()
+        async let shoppingFetch: Void = shopping.fetchItems()
+        _ = await (inventoryFetch, shoppingFetch)
     }
 }
 
