@@ -357,6 +357,15 @@ public struct Kitchen: Codable, Sendable {
 
     // MARK: Merging with the server
 
+    /// Everything but when it was fetched, to tell whether a fetch brought anything new.
+    var contents: Data? {
+        var copy = self
+        copy.refreshedAt = refreshedAt.map { _ in .distantPast }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try? encoder.encode(copy)
+    }
+
     /// Takes the server's word for everything except what the watch alone knows: the order of the
     /// list, what's in the basket, and changes still waiting to be sent.
     ///

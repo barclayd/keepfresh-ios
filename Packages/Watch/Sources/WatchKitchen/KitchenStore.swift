@@ -44,6 +44,7 @@ public final class KitchenStore {
     /// Set when what's on screen may not match the server, because it said no to something.
     private var needsRefresh = false
     private var revision = 0
+    private var savedContents: Data?
 
     /// - Parameter patience: how long to keep trying a change that fails while everything else works.
     public init(
@@ -263,7 +264,10 @@ public final class KitchenStore {
     private func save() -> Bool {
         guard hasLoaded else { return false }
         let isSaved = file.save(kitchen)
-        didSave()
+        // Widgets are only redrawn so many times a day, so don't spend one on a check that found nothing new.
+        let contents = kitchen.contents
+        if contents == nil || contents != savedContents { didSave() }
+        savedContents = isSaved ? contents : nil
         return isSaved
     }
 

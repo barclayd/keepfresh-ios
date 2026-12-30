@@ -35,6 +35,23 @@ struct KitchenSyncTests {
         #expect(store.kitchen.shopping.map(\.id) == [1, 2])
     }
 
+    @Test("Widgets are only redrawn when a fetch brings something new")
+    func redrawsOnlyForChanges() async {
+        let server = FakeServer(inventory: [.sample(1, "Milk")], shopping: [.sample(2, "Bread")])
+        var redraws = 0
+        let store = KitchenStore(api: server, file: file, didSave: { redraws += 1 })
+        await store.refresh()
+        let redrawsAtFirst = redraws
+
+        await store.catchUp()
+        await store.catchUp()
+        #expect(redraws == redrawsAtFirst)
+
+        server[\.shopping].append(.sample(3, "Bin bags", place: nil, isProduct: false))
+        await store.catchUp()
+        #expect(redraws == redrawsAtFirst + 1)
+    }
+
     @Test("The shopping list still updates when the kitchen can't be fetched")
     func shoppingWithoutInventory() async {
         let server = FakeServer(inventory: [.sample(1, "Milk")], shopping: [.sample(2, "Bread")])
