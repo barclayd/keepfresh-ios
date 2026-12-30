@@ -55,6 +55,8 @@ public final class Shopping {
     private var refreshGeneration = 0
     private var tempIdCounter: Int = -1
     private var completingItemIds: Set<Int> = []
+    /// Temporary ids of the items being added, until the server replies with their real ones.
+    private var addingItemIds: Set<Int> = []
     private var activityImageTask: Task<Void, Never>?
     private var activityImageNames: Set<String> = []
 
@@ -464,20 +466,27 @@ public final class Shopping {
             product: nil)
 
         items.append(tempItem)
+        sendNewItem(id: tempId)
+    }
+
+    /// Adds an item that only has a temporary id to the server.
+    private func sendNewItem(id tempId: Int) {
+        guard addingItemIds.insert(tempId).inserted else { return }
 
         Task {
+            defer { addingItemIds.remove(tempId) }
+            guard let index = findItem(id: tempId) else { return }
+
             do {
                 let newItems = try await itemsAPI.addShoppingItem(AddShoppingItemRequest(
-                    title: "",
+                    title: items[index].title,
                     source: .user,
-                    storageLocation: nil,
+                    storageLocation: items[index].storageLocation,
                     productId: nil,
                     quantity: nil))
 
-                for item in newItems {
-                    if let index = items.firstIndex(where: { $0.uuid == tempItem.uuid }) {
-                        items[index].id = item.id
-                    }
+                if let newItem = newItems.first {
+                    finishAdding(id: tempId, as: newItem)
                 }
             } catch {
                 print("Adding shopping item failed with error: \(error)")
@@ -492,6 +501,28 @@ public final class Shopping {
 
                 print("Full error details: \(String(describing: error))")
             }
+        }
+    }
+
+    /// Swaps in the real id, then sends whatever changed while the item was being added.
+    private func finishAdding(id tempId: Int, as newItem: ShoppingItem) {
+        // A fetch may have brought in the server's copy already.
+        items.removeAll { $0.id == newItem.id }
+
+        guard let index = findItem(id: tempId) else {
+            // Removed while it was being added.
+            deleteItem(id: newItem.id)
+            return
+        }
+
+        var item = items[index]
+        item.id = newItem.id
+        // Never older than the server's copy, or a fetch could bring back its old title.
+        item.updatedAt = max(item.updatedAt, newItem.updatedAt)
+        items[index] = item
+
+        if (item.title ?? "") != (newItem.title ?? "") || item.storageLocation != newItem.storageLocation {
+            updateItem(id: item.id, request: .init(title: item.title, storageLocation: item.storageLocation))
         }
     }
 
@@ -529,6 +560,11 @@ public final class Shopping {
     }
 
     public func updateItem(id: Int, request: UpdateShoppingItemRequest) {
+        guard id > 0 else {
+            // The server doesn't have it yet. If it's being added, `finishAdding` sends the change.
+            return
+        }
+
         Task {
             do {
                 try await itemsAPI.updateShoppingItem(for: id, request)
@@ -553,27 +589,13 @@ public final class Shopping {
             return
         }
 
-        items[index].title = title
-
-        Task {
-            do {
-                try await itemsAPI.updateShoppingItem(
-                    for: items[index].id,
-                    UpdateShoppingItemRequest(title: title))
-            } catch {
-                print("Updating shopping item failed with error: \(error)")
-
-                if let urlError = error as? URLError {
-                    print("URL Error details: \(urlError.localizedDescription)")
-                }
-
-                if let httpError = error as? DecodingError {
-                    print("Decoding error: \(httpError)")
-                }
-
-                print("Full error details: \(String(describing: error))")
-            }
+        // The view also saves when it disappears, whether or not the title has changed.
+        if items[index].title != title {
+            items[index].title = title
+            items[index].updatedAt = Date()
         }
+
+        updateItem(id: items[index].id, request: .init(title: title))
     }
 
     public func deleteItemByUUID(uuid: UUID) {
@@ -584,6 +606,9 @@ public final class Shopping {
         let idToRemove = items[index].id
 
         items.remove(at: index)
+
+        // If it's still being added, `finishAdding` deletes it from the server.
+        guard idToRemove > 0 else { return }
 
         Task {
             do {
@@ -617,6 +642,7 @@ public final class Shopping {
         guard let index = findItem(id: id) else { return }
 
         items[index].title = title
+        items[index].updatedAt = Date()
 
         updateItem(id: id, request: .init(title: title))
     }
@@ -642,6 +668,14 @@ public final class Shopping {
     }
 
     public func deleteItem(id: Int) {
+        guard id > 0 else {
+            // If it's still being added, `finishAdding` deletes it from the server.
+            if let index = findItem(id: id) {
+                items.remove(at: index)
+            }
+            return
+        }
+
         Task {
             do {
                 try await itemsAPI.deleteGroceryItem(for: id)
