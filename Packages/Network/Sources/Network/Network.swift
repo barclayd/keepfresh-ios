@@ -78,6 +78,8 @@ public actor APIClient {
         }
 
         var request = URLRequest(url: url)
+        // A list fetched after a change must never be the copy from before it.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         try await addAuthorizationHeader(to: &request)
 
         let data = try await send(request, path: path)
