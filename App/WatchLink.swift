@@ -1,5 +1,7 @@
 import Authentication
 import Foundation
+import Models
+import Networking
 import Observation
 import WatchSync
 
@@ -13,6 +15,10 @@ final class WatchLink {
     private(set) var kitchenChanges = 0
 
     @ObservationIgnored private var session: PhoneSession?
+    @ObservationIgnored private var items: [ShoppingItem] = []
+    @ObservationIgnored private var sent = SentList()
+    @ObservationIgnored private var hasSaved = false
+    @ObservationIgnored private var sending: Task<Void, Never>?
 
     func activate() {
         guard session == nil else { return }
@@ -26,5 +32,33 @@ final class WatchLink {
             })
         session.activate()
         self.session = session
+
+        NotificationCenter.default.addObserver(forName: .kitchenSaved, object: nil, queue: nil) { _ in
+            Task { @MainActor in WatchLink.shared.kitchenSaved() }
+        }
+    }
+
+    /// Shows the watch the new list, if anything it shows has changed.
+    func listChanged(_ items: [ShoppingItem]) {
+        self.items = items
+        sendSoon()
+    }
+
+    /// Sent even if the list is the same, as the watch then fetches the rest of the kitchen.
+    private func kitchenSaved() {
+        hasSaved = true
+        sendSoon()
+    }
+
+    /// Waits a moment, as saving one item can change the list several times.
+    private func sendSoon() {
+        guard sending == nil else { return }
+        sending = Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            sending = nil
+            let update = hasSaved ? sent.updateAnyway(to: items) : sent.update(to: items)
+            hasSaved = false
+            if let update { session?.send(update) }
+        }
     }
 }

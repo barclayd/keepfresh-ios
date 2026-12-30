@@ -92,6 +92,9 @@ struct KeepFreshApp: App {
                 .onChange(of: watch.kitchenChanges) {
                     Task { await fetchAgain() }
                 }
+                .onChange(of: shopping.items) { _, items in
+                    watch.listChanged(items)
+                }
                 .onChange(of: pushNotifications.pendingNotification) { _, notification in
                     guard let notification else { return }
 
