@@ -6,6 +6,11 @@ import Foundation
 /// Supplies the bearer token for a request, or `nil` to send it without one.
 public typealias AccessTokenProvider = @Sendable () async throws -> String?
 
+public extension Notification.Name {
+    /// Posted once the server has saved a change to the shopping list or the kitchen.
+    static let kitchenSaved = Notification.Name("kitchenSaved")
+}
+
 public actor APIClient {
     private let baseURL: URL
     private let session: URLSession
@@ -31,6 +36,26 @@ public actor APIClient {
         }
     }
 
+    /// Every request goes through here, so a save is announced wherever in the app it was made.
+    private func send(_ request: URLRequest, path: String) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.invalidResponse
+        }
+
+        guard (200...299).contains(httpResponse.statusCode) else {
+            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
+            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
+        }
+
+        if request.httpMethod != "GET", path.hasPrefix("v2/shopping") || path.hasPrefix("v2/inventory") {
+            NotificationCenter.default.post(name: .kitchenSaved, object: nil)
+        }
+
+        return data
+    }
+
     public func fetch<T: Decodable>(
         _ type: T.Type,
         path: String,
@@ -53,18 +78,11 @@ public actor APIClient {
         }
 
         var request = URLRequest(url: url)
+        // A list fetched after a change must never be the copy from before it.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         try await addAuthorizationHeader(to: &request)
 
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
-            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
-        }
+        let data = try await send(request, path: path)
 
         return try decoder.decode(type, from: data)
     }
@@ -82,16 +100,7 @@ public actor APIClient {
         request.httpBody = try encoder.encode(body)
         try await addAuthorizationHeader(to: &request)
 
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
-            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
-        }
+        let data = try await send(request, path: path)
 
         return try decoder.decode(type, from: data)
     }
@@ -108,16 +117,7 @@ public actor APIClient {
         request.httpBody = try encoder.encode(body)
         try await addAuthorizationHeader(to: &request)
 
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
-            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
-        }
+        _ = try await send(request, path: path)
     }
 
     public func post<T: Decodable>(
@@ -130,16 +130,7 @@ public actor APIClient {
         request.httpMethod = "POST"
         try await addAuthorizationHeader(to: &request)
 
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
-            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
-        }
+        let data = try await send(request, path: path)
 
         return try decoder.decode(type, from: data)
     }
@@ -156,16 +147,7 @@ public actor APIClient {
         request.httpBody = try encoder.encode(body)
         try await addAuthorizationHeader(to: &request)
 
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
-            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
-        }
+        _ = try await send(request, path: path)
     }
 
     public func delete(path: String) async throws {
@@ -175,16 +157,7 @@ public actor APIClient {
         request.httpMethod = "DELETE"
         try await addAuthorizationHeader(to: &request)
 
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
-            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
-        }
+        _ = try await send(request, path: path)
     }
 
     public func delete<T: Decodable>(
@@ -197,16 +170,7 @@ public actor APIClient {
         request.httpMethod = "DELETE"
         try await addAuthorizationHeader(to: &request)
 
-        let (data, response) = try await session.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            let errorBody = String(data: data, encoding: .utf8) ?? "No response body"
-            throw APIError.httpError(statusCode: httpResponse.statusCode, responseBody: errorBody)
-        }
+        let data = try await send(request, path: path)
 
         return try decoder.decode(type, from: data)
     }

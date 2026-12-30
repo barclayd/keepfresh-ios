@@ -22,6 +22,7 @@ struct KitchenView: View {
                         }
                     }
                 }
+                .pullToSync()
             }
         }
         .navigationBarBackButtonHidden()
@@ -112,6 +113,7 @@ struct PlaceView: View {
                             .foregroundStyle(item.consumptionUrgency.watchColor)
                     }
                 }
+                .pullToSync()
             }
         }
         .containerBackground(for: .navigation) {

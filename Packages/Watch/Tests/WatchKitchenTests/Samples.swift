@@ -68,12 +68,18 @@ extension InventoryPreviewAndSuggestionsResponse {
 }
 
 extension ShoppingItem {
-    static func sample(_ id: Int, _ name: String, place: StorageLocation? = .fridge, isProduct: Bool = true) -> ShoppingItem {
+    static func sample(
+        _ id: Int,
+        _ name: String,
+        place: StorageLocation? = .fridge,
+        isProduct: Bool = true,
+        updatedAt: Date = .now) -> ShoppingItem
+    {
         ShoppingItem(
             id: id,
             title: isProduct ? nil : name,
             createdAt: .now,
-            updatedAt: .now,
+            updatedAt: updatedAt,
             source: .user,
             status: .created,
             storageLocation: place,
@@ -117,6 +123,8 @@ final class FakeServer: KitchenAPI {
         var updates: [(id: Int, request: UpdateInventoryItemRequest)] = []
         var sessions: [[Int]] = []
         var nextID = 100
+        /// Something that happens while the shopping list is on its way back, once.
+        var duringList: (@Sendable () async -> Void)?
     }
 
     private let state: Mutex<State>
@@ -190,7 +198,13 @@ final class FakeServer: KitchenAPI {
     }
 
     func getShoppingItems() async throws -> [ShoppingItem] {
-        try answer(.list, \.shopping)
+        let items = try answer(.list, \.shopping)
+        let meanwhile = state.withLock { state in
+            defer { state.duringList = nil }
+            return state.duringList
+        }
+        await meanwhile?()
+        return items
     }
 
     func addShoppingItem(_ request: AddShoppingItemRequest) async throws -> [ShoppingItem] {

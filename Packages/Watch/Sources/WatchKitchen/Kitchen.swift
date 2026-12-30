@@ -1,6 +1,7 @@
 import Extensions
 import Foundation
 import Models
+import WatchSync
 
 /// Everything the watch knows, saved as one file so the app and its widgets show the same thing.
 public struct Kitchen: Codable, Sendable {
@@ -356,40 +357,115 @@ public struct Kitchen: Codable, Sendable {
 
     // MARK: Merging with the server
 
+    /// Everything but when it was fetched, to tell whether a fetch brought anything new.
+    var contents: Data? {
+        var copy = self
+        copy.refreshedAt = refreshedAt.map { _ in .distantPast }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try? encoder.encode(copy)
+    }
+
     /// Takes the server's word for everything except what the watch alone knows: the order of the
     /// list, what's in the basket, and changes still waiting to be sent.
-    mutating func merge(inventory serverInventory: [InventoryItem], shopping serverShopping: [ShoppingItem], now: Date = Date()) {
-        let unsent = inventory.filter { local in outbox.contains { $0.addsInventoryItem(local.id) } }
-        inventory = serverInventory.filter { $0.status == .opened || $0.status == .unopened } + unsent
-
-        var remaining = Dictionary(
-            serverShopping.filter { $0.status != .completed }.map { ($0.id, $0) },
-            uniquingKeysWith: { first, _ in first })
-        var merged = shopping.compactMap { local -> ShoppingItem? in
-            guard local.id > 0 else {
-                return outbox.contains { $0.addsShoppingItem(local.id) } ? local : nil
+    ///
+    /// Keeps the watch's copy of anything that couldn't be fetched.
+    mutating func merge(inventory serverInventory: [InventoryItem]?, shopping serverShopping: [ShoppingItem]?, now: Date = Date()) {
+        if let serverInventory {
+            let unsent = inventory.filter { local in outbox.contains { $0.addsInventoryItem(local.id) } }
+            inventory = serverInventory.filter(\.isInKitchen) + unsent
+        }
+        if let serverShopping {
+            var remaining = Dictionary(
+                serverShopping.filter { $0.status != .completed && $0.hasName }.map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first })
+            var merged = shopping.compactMap { local -> ShoppingItem? in
+                guard local.id > 0 else {
+                    return outbox.contains { $0.addsShoppingItem(local.id) } ? local : nil
+                }
+                return remaining.removeValue(forKey: local.id)?.inBasket(of: local)
             }
-            guard var item = remaining.removeValue(forKey: local.id) else { return nil }
-            item.status = local.isInBasket ? .pendingCompletion : .created
-            item.expiryDate = local.isInBasket ? local.expiryDate : nil
-            return item
+            merged += serverShopping.compactMap { remaining.removeValue(forKey: $0.id)?.inBasket(of: nil) }
+            shopping = merged
         }
-        merged += serverShopping.compactMap { item in
-            guard var item = remaining.removeValue(forKey: item.id) else { return nil }
-            // A basket belongs to the device it was filled on.
-            item.status = .created
-            item.expiryDate = nil
-            return item
-        }
-        shopping = merged
-        realIDs = realIDs.filter { _, id in merged.contains { $0.id == id } || inventory.contains { $0.id == id } }
+        realIDs = realIDs.filter { _, id in shopping.contains { $0.id == id } || inventory.contains { $0.id == id } }
 
         for change in outbox {
             reapply(change)
         }
         sortInventory()
         if basket.isEmpty { shopStartedAt = nil }
-        refreshedAt = now
+        if serverInventory != nil, serverShopping != nil { refreshedAt = now }
+    }
+
+    /// Shows what the iPhone says is on the list, ahead of the server. False if the server has been asked since.
+    mutating func show(_ update: ListUpdate) -> Bool {
+        if let refreshedAt, update.sentAt <= refreshedAt { return false }
+
+        let gone = Set(update.removed + update.items.filter { $0.status == .completed }.map(\.id))
+        var remaining = Dictionary(
+            update.items.filter { !gone.contains($0.id) && $0.hasName }.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first })
+        shopping = shopping.compactMap { local in
+            guard !gone.contains(local.id) else { return nil }
+            guard let item = remaining.removeValue(forKey: local.id), item.updatedAt >= local.updatedAt else { return local }
+            return item.inBasket(of: local)
+        }
+        // Anything older that isn't on the watch was taken off the list here, and the iPhone hasn't heard yet.
+        let oldest = refreshedAt.map { $0.addingTimeInterval(-2) } ?? .distantPast
+        shopping += update.items.compactMap { item in
+            guard let item = remaining.removeValue(forKey: item.id), item.createdAt > oldest else { return nil }
+            return item.inBasket(of: nil)
+        }
+
+        for change in outbox {
+            reapply(change)
+        }
+        if basket.isEmpty { shopStartedAt = nil }
+        return true
+    }
+
+    /// Drops changes that something newer on the server has overtaken, so the last change wins.
+    /// Leaves out what couldn't be fetched, and changes made too recently to have been overtaken.
+    /// True if there was anything to drop.
+    mutating func settle(inventory: [InventoryItem]?, shopping: [ShoppingItem]?, now: Date = Date()) -> Bool {
+        let before = outbox.count
+        for id in outbox.map(\.id) {
+            guard let change = outbox.first(where: { $0.id == id }), change.hasWaited(now: now) else { continue }
+            switch change.target {
+            case let .food(itemID):
+                guard let inventory else { continue }
+                if let item = inventory.first(where: { $0.id == itemID && $0.isInKitchen }) {
+                    guard change.isOlder(than: item.updatedAt) else { continue }
+                    if change.isRetry, change.matches(item) {
+                        // It got there the first time round, which is what makes the server's copy newer.
+                        outbox.removeAll { $0.id == id }
+                        renew(.food(itemID))
+                    } else {
+                        drop(id)
+                    }
+                } else if change.isRetry {
+                    // Most likely finished by this very change, so what follows from it still stands.
+                    outbox.removeAll { $0.id == id }
+                } else {
+                    drop(id)
+                }
+            case let .listItem(itemID):
+                guard let shopping else { continue }
+                if let item = shopping.first(where: { $0.id == itemID }), !change.isOlder(than: item.updatedAt) { continue }
+                drop(id)
+            case nil:
+                continue
+            }
+        }
+        return outbox.count != before
+    }
+
+    /// Our own change has just made the server's copy newer. That mustn't count against the changes behind it.
+    mutating func renew(_ target: PendingChange.Target, now: Date = Date()) {
+        for index in outbox.indices where outbox[index].target == target && outbox[index].madeAt != nil {
+            outbox[index].madeAt = now
+        }
     }
 
     private mutating func reapply(_ change: PendingChange) {
@@ -418,6 +494,7 @@ public struct Kitchen: Codable, Sendable {
         for index in outbox.indices {
             outbox[index].replaceShoppingID(temporaryID, with: item.id)
         }
+        renew(.listItem(item.id))
         realIDs[temporaryID] = item.id
         guard let index = shopping.firstIndex(where: { $0.id == temporaryID }) else { return }
         shopping[index].id = item.id
@@ -436,6 +513,7 @@ public struct Kitchen: Codable, Sendable {
         for index in outbox.indices {
             outbox[index].replaceInventoryID(temporaryID, with: id)
         }
+        renew(.food(id))
         realIDs[temporaryID] = id
         guard let index = inventory.firstIndex(where: { $0.id == temporaryID }) else { return }
         if inventory.contains(where: { $0.id == id }) {
@@ -540,5 +618,23 @@ public extension InventoryItem {
 public extension ShoppingItem {
     var isInBasket: Bool {
         status == .pendingCompletion
+    }
+}
+
+extension ShoppingItem {
+    /// The server's copy of an item, in the watch's basket if it was there already.
+    /// A basket belongs to the device it was filled on.
+    func inBasket(of local: ShoppingItem?) -> ShoppingItem {
+        var item = self
+        let isInBasket = local?.isInBasket ?? false
+        item.status = isInBasket ? .pendingCompletion : .created
+        item.expiryDate = isInBasket ? local?.expiryDate : nil
+        return item
+    }
+}
+
+extension InventoryItem {
+    var isInKitchen: Bool {
+        status == .opened || status == .unopened
     }
 }

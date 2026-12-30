@@ -36,6 +36,7 @@ struct ShoppingListView: View {
             }
         } else {
             list
+                .pullToSync()
                 .watchBottomBar {
                     if !kitchen.leftToBuy.isEmpty {
                         Button { navigator.show(.shop) } label: {

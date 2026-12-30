@@ -27,7 +27,7 @@ enum PhoneReply: Codable, Equatable {
     case signedOut
 }
 
-/// Queued by the system and delivered when the iPhone app next runs.
+/// What the watch tells the iPhone. It's queued until the iPhone app next runs if it can't be reached.
 enum WatchNotice {
     static let kitchenChanged = "kitchenChanged"
 }

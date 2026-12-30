@@ -50,6 +50,13 @@ public struct KeepFreshWatchView: View {
             store.collectTicks()
             Task { await store.refresh() }
         }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while await (try? Task.sleep(for: .seconds(20))) != nil {
+                // Lowering your wrist cancels this, and a cancelled fetch would look like one that failed.
+                await Task { await store.catchUp() }.value
+            }
+        }
     }
 
     /// The food can be newer than the watch's last refresh, or already gone.
