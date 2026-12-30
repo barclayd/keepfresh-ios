@@ -1,0 +1,213 @@
+import Extensions
+import Foundation
+import Models
+import Testing
+@testable import WatchKitchen
+
+/// Changes made on the iPhone and the watch at the same time.
+@MainActor
+@Suite("Kitchen sync")
+struct KitchenSyncTests {
+    private let file = KitchenFile(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+
+    private func store(_ server: FakeServer) -> KitchenStore {
+        KitchenStore(api: server, file: file)
+    }
+
+    private var later: Date { .now.addingTimeInterval(60) }
+    private var earlier: Date { .now.addingTimeInterval(-60) }
+
+    // MARK: Fetching
+
+    @Test("Asking for a refresh during one fetches again")
+    func refreshDuringARefresh() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk")])
+        let store = store(server)
+        server[\.duringList] = {
+            server[\.shopping].append(.sample(2, "Bin bags", place: nil, isProduct: false))
+            Task { @MainActor in await store.refresh() }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+
+        await store.refresh()
+
+        #expect(store.kitchen.shopping.map(\.id) == [1, 2])
+    }
+
+    @Test("The shopping list still updates when the kitchen can't be fetched")
+    func shoppingWithoutInventory() async {
+        let server = FakeServer(inventory: [.sample(1, "Milk")], shopping: [.sample(2, "Bread")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.problems] = [.inventory: .breaks]
+        server[\.shopping].append(.sample(3, "Bin bags", place: nil, isProduct: false))
+        await store.refresh()
+
+        #expect(store.kitchen.shopping.map(\.id) == [2, 3])
+        #expect(store.kitchen.inventory.map(\.id) == [1])
+        #expect(store.status == .failed)
+    }
+
+    @Test("The kitchen still updates when the shopping list can't be fetched")
+    func inventoryWithoutShopping() async {
+        let server = FakeServer(inventory: [.sample(1, "Milk")], shopping: [.sample(2, "Bread")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.problems] = [.list: .breaks]
+        server[\.inventory].append(.sample(3, "Eggs"))
+        await store.refresh()
+
+        #expect(Set(store.kitchen.inventory.map(\.id)) == [1, 3])
+        #expect(store.kitchen.shopping.map(\.id) == [2])
+    }
+
+    @Test("Something the iPhone hasn't named yet stays off the list")
+    func unnamedItems() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "", place: nil, isProduct: false)])
+        let store = store(server)
+        await store.refresh()
+        #expect(store.kitchen.shopping.map(\.id) == [1])
+
+        server[\.shopping][1] = .sample(2, "Bin bags", place: nil, isProduct: false)
+        await store.refresh()
+        #expect(store.kitchen.shopping.map(\.id) == [1, 2])
+    }
+
+    // MARK: Last change wins
+
+    @Test("Something removed offline stays if the iPhone changed it later")
+    func olderRemovalLoses() async throws {
+        let server = FakeServer(shopping: [.sample(1, "Milk", updatedAt: earlier)])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        try store.removeFromList(#require(store.kitchen.shopping.first))
+        await store.refresh()
+
+        server[\.connection] = .working
+        server[\.shopping] = [.sample(1, "Oat milk", updatedAt: later)]
+        await store.refresh()
+
+        #expect(server[\.shopping].map(\.id) == [1])
+        #expect(store.kitchen.shopping.map(\.id) == [1])
+        #expect(store.kitchen.outbox.isEmpty)
+        #expect(!store.wasChangeRefused)
+    }
+
+    @Test("Something removed offline goes if the iPhone changed it earlier")
+    func newerRemovalWins() async throws {
+        let server = FakeServer(shopping: [.sample(1, "Milk", updatedAt: earlier)])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        try store.removeFromList(#require(store.kitchen.shopping.first))
+        await store.refresh()
+
+        server[\.connection] = .working
+        server[\.shopping] = [.sample(1, "Oat milk", updatedAt: earlier.addingTimeInterval(30))]
+        await store.refresh()
+
+        #expect(server[\.shopping].isEmpty)
+        #expect(store.kitchen.shopping.isEmpty)
+    }
+
+    @Test("Food moved offline stays put if the iPhone changed it later")
+    func olderMoveLoses() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Bread", updatedAt: earlier)])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        try store.move(#require(store.kitchen.inventory.first), to: .freezer)
+        await store.refresh()
+
+        server[\.connection] = .working
+        server[\.inventory] = [.sample(1, "Bread", place: .pantry, updatedAt: later)]
+        await store.refresh()
+
+        #expect(server[\.updates].isEmpty)
+        #expect(store.kitchen.inventory.first?.storageLocation == .pantry)
+        #expect(store.kitchen.outbox.isEmpty)
+    }
+
+    @Test("Food finished on the iPhone isn't brought back by an offline change")
+    func goneFoodStaysGone() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Bread", updatedAt: earlier)])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        try store.move(#require(store.kitchen.inventory.first), to: .freezer)
+        await store.refresh()
+
+        server[\.connection] = .working
+        server[\.inventory] = []
+        await store.refresh()
+
+        #expect(server[\.updates].isEmpty)
+        #expect(store.kitchen.inventory.isEmpty)
+        #expect(!store.wasChangeRefused)
+    }
+
+    // MARK: Merging offline changes
+
+    @Test("Two offline changes to the same food are both sent")
+    func twoChangesToOneItem() async throws {
+        let server = FakeServer(inventory: [.sample(1, "Bread", updatedAt: earlier)])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        try store.open(#require(store.kitchen.inventory.first))
+        try store.move(#require(store.kitchen.inventory.first), to: .freezer)
+        await store.refresh()
+
+        server[\.connection] = .working
+        await store.refresh()
+
+        #expect(server[\.updates].map(\.id) == [1, 1])
+        #expect(store.kitchen.outbox.isEmpty)
+    }
+
+    @Test("Offline changes on both devices are all kept")
+    func bothDevicesOffline() async throws {
+        let server = FakeServer(shopping: [.sample(1, "Milk", updatedAt: earlier), .sample(2, "Bread", updatedAt: earlier)])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        try store.removeFromList(#require(store.kitchen.shopping.first))
+        store.add(title: "Foil")
+        await store.refresh()
+
+        // The iPhone gets there first.
+        server[\.connection] = .working
+        server[\.shopping].append(.sample(3, "Bin bags", place: nil, isProduct: false))
+        await store.refresh()
+
+        #expect(Set(server[\.shopping].compactMap { $0.product?.name ?? $0.title }) == ["Bread", "Bin bags", "Foil"])
+        #expect(Set(store.kitchen.shopping.map(\.id)) == Set(server[\.shopping].map(\.id)))
+    }
+
+    @Test("The same thing added offline on both devices is only on the list once")
+    func sameThingOnBoth() async {
+        let server = FakeServer()
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        store.add(title: "Bin bags")
+        await store.refresh()
+
+        server[\.connection] = .working
+        server[\.shopping] = [.sample(3, "Bin bags", place: nil, isProduct: false)]
+        await store.refresh()
+
+        #expect(server[\.shopping].map(\.id) == [3])
+        #expect(store.kitchen.shopping.map(\.id) == [3])
+    }
+}
