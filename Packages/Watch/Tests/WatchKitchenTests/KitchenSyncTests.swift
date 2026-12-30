@@ -3,6 +3,7 @@ import Foundation
 import Models
 import Testing
 @testable import WatchKitchen
+import WatchSync
 
 /// Changes made on the iPhone and the watch at the same time.
 @MainActor
@@ -209,5 +210,137 @@ struct KitchenSyncTests {
 
         #expect(server[\.shopping].map(\.id) == [3])
         #expect(store.kitchen.shopping.map(\.id) == [3])
+    }
+
+    @Test("A finished shop whose reply was lost leaves what's been added again since")
+    func addedAgainAfterShop() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk")])
+        let store = store(server)
+        await store.refresh()
+        store.setInBasket(true, store.kitchen.shopping[0])
+
+        server[\.connection] = .dropsReplies
+        store.finishShop()
+        await store.refresh()
+
+        server[\.connection] = .working
+        server[\.shopping] = [.sample(2, "Milk")]
+        await store.refresh()
+
+        #expect(server[\.sessions] == [[1]])
+        #expect(server[\.shopping].map(\.id) == [2])
+        #expect(store.kitchen.shopping.map(\.id) == [2])
+        #expect(store.kitchen.outbox.isEmpty)
+    }
+
+    @Test("Changes saved by an older version, without a date, are still sent")
+    func changesWithoutADate() async throws {
+        let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread")])
+        let older = store(server)
+        await older.refresh()
+        server[\.connection] = .offline
+        try older.removeFromList(#require(older.kitchen.shopping.first))
+        await older.refresh()
+
+        let url = file.folder.appending(path: "watch-kitchen.json")
+        var saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var outbox = try #require(saved["outbox"] as? [[String: Any]])
+        for index in outbox.indices {
+            #expect(outbox[index].removeValue(forKey: "madeAt") != nil)
+        }
+        saved["outbox"] = outbox
+        try JSONSerialization.data(withJSONObject: saved).write(to: url)
+
+        let store = store(server)
+        #expect(store.kitchen.outbox.map(\.madeAt) == [nil])
+
+        server[\.connection] = .working
+        await store.refresh()
+
+        #expect(server[\.shopping].map(\.id) == [2])
+        #expect(store.kitchen.outbox.isEmpty)
+    }
+
+    // MARK: From the iPhone
+
+    @Test("What the iPhone adds shows before the server answers")
+    func updateShowsAtOnce() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk")])
+        let store = store(server)
+        await store.refresh()
+
+        store.receive(ListUpdate(items: [.sample(1, "Milk"), .sample(2, "Bread")]))
+
+        #expect(store.kitchen.shopping.map(\.id) == [1, 2])
+    }
+
+    @Test("An update makes the watch fetch from the server")
+    func updateFetches() async throws {
+        let server = FakeServer(shopping: [.sample(1, "Milk")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.inventory] = [.sample(3, "Eggs")]
+        store.receive(ListUpdate(items: [.sample(1, "Milk")]))
+        try await eventually { !store.kitchen.inventory.isEmpty }
+
+        #expect(store.kitchen.inventory.map(\.id) == [3])
+    }
+
+    @Test("An update older than the last one is ignored")
+    func olderUpdateIsIgnored() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk")])
+        let store = store(server)
+        await store.refresh()
+
+        store.receive(ListUpdate(sentAt: later, items: [.sample(1, "Milk"), .sample(2, "Bread")]))
+        store.receive(ListUpdate(sentAt: later.addingTimeInterval(-30), items: [.sample(1, "Milk")], removed: [2]))
+
+        #expect(store.kitchen.shopping.map(\.id) == [1, 2])
+    }
+
+    @Test("Something missing from an update stays unless it was removed")
+    func onlyRemovedItemsGo() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread"), .sample(3, "Eggs")])
+        let store = store(server)
+        await store.refresh()
+
+        store.receive(ListUpdate(items: [.sample(1, "Milk")], removed: [3]))
+
+        #expect(store.kitchen.shopping.map(\.id) == [1, 2])
+    }
+
+    @Test("Something just removed on the watch isn't brought back by the iPhone")
+    func removalWaitingToBeSent() async throws {
+        let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread")])
+        let store = store(server)
+        await store.refresh()
+
+        server[\.connection] = .offline
+        try store.removeFromList(#require(store.kitchen.shopping.first))
+        store.receive(ListUpdate(items: [.sample(1, "Milk"), .sample(2, "Bread")]))
+
+        #expect(store.kitchen.shopping.map(\.id) == [2])
+        #expect(store.kitchen.outbox.count == 1)
+    }
+
+    @Test("An update leaves the watch's basket alone")
+    func updateKeepsTheBasket() async {
+        let server = FakeServer(shopping: [.sample(1, "Milk"), .sample(2, "Bread")])
+        let store = store(server)
+        await store.refresh()
+        store.setInBasket(true, store.kitchen.shopping[0])
+
+        store.receive(ListUpdate(items: [.sample(1, "Oat milk", updatedAt: later), .sample(2, "Bread")]))
+
+        #expect(store.kitchen.basket.map(\.id) == [1])
+        #expect(store.kitchen.basket.first?.product?.name == "Oat milk")
+        #expect(store.kitchen.leftToBuy.map(\.id) == [2])
+    }
+
+    private func eventually(_ isTrue: () -> Bool) async throws {
+        for _ in 0 ..< 100 where !isTrue() {
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 }
