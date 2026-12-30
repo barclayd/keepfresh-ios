@@ -36,6 +36,7 @@ struct TodayView: View {
                 }
                 StaleNote()
             }
+            .pullToSync()
         } else if store.kitchen.refreshedAt == nil {
             NotLoadedScreen()
         } else {
