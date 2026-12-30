@@ -13,6 +13,8 @@ import WidgetKit
 struct KeepFreshWatchApp: App {
     private static let refreshTask = "refresh"
 
+    private let session: WatchSession
+
     @Environment(\.scenePhase) private var scenePhase
     @State private var store: KitchenStore
     @State private var notifications: NotificationInbox
@@ -24,12 +26,15 @@ struct KeepFreshWatchApp: App {
         UNUserNotificationCenter.current().delegate = notifications
         _notifications = State(initialValue: notifications)
 
-        let session = WatchSession()
+        // The iPhone may have sent a list before there's a store to show it.
+        let (updates, continuation) = AsyncStream<ListUpdate>.makeStream()
+        let session = WatchSession { continuation.yield($0) }
         session.activate()
+        self.session = session
 
         let tokens = AccessTokenStore(storage: KeychainTokenStorage()) { try await session.fetchAccessToken() }
 
-        _store = State(initialValue: KitchenStore(
+        let store = KitchenStore(
             api: KeepFreshAPI(accessToken: { try await tokens.current() }),
             file: .shared(),
             invalidateToken: { await tokens.invalidate() },
@@ -37,7 +42,14 @@ struct KeepFreshWatchApp: App {
             didSave: {
                 WidgetCenter.shared.reloadAllTimelines()
                 WidgetCenter.shared.invalidateRelevance(ofKind: WidgetKind.shoppingNow)
-            }))
+            })
+        _store = State(initialValue: store)
+
+        Task {
+            for await update in updates {
+                store.receive(update)
+            }
+        }
     }
 
     var body: some Scene {
@@ -50,6 +62,10 @@ struct KeepFreshWatchApp: App {
         .backgroundTask(.appRefresh(Self.refreshTask)) {
             await scheduleRefresh()
             await store.refresh()
+        }
+        .backgroundTask(.watchConnectivity) {
+            await session.receivePending()
+            await store.catchUp()
         }
 
         ExpiryNotifications(status: .unopened)
