@@ -239,7 +239,7 @@ public final class Shopping {
         saveItems()
         if shoppingMode == .active {
             Task { await ShoppingActivityController.shared.update() }
-            if Set(items.compactMap({ $0.product?.category.icon })) != activityImageNames {
+            if Set(items.compactMap { $0.product?.category.icon }) != activityImageNames {
                 prepareActivityImages()
             }
         }

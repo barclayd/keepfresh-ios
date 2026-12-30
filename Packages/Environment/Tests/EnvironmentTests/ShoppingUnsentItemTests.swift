@@ -274,6 +274,7 @@ struct ShoppingUnsentItemTests {
         shopping.updateItemByUUID(uuid: uuid, title: "Oat milk")
         #expect(try #require(shopping.items.first?.updatedAt) > before)
     }
+
     @Test func fetchThatChangesNothingKeepsTheRowBeingTyped() async throws {
         let before = Date().addingTimeInterval(-60)
         let now = Date()
