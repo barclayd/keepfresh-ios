@@ -454,8 +454,9 @@ public final class Shopping {
     }
 
     public func addItemWithoutStorageLocation() {
-        let tempId = tempIdCounter
-        tempIdCounter -= 1
+        // Unsent items keep their ids when the app restarts, so start below them.
+        let tempId = min(tempIdCounter, (items.map(\.id).min() ?? 0) - 1)
+        tempIdCounter = tempId - 1
 
         let tempItem = ShoppingItem(
             id: tempId,
