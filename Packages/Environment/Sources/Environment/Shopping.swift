@@ -50,6 +50,7 @@ public final class Shopping {
     private let shoppingModeStartTimeKey = "shoppingModeStartDate"
 
     let api = KeepFreshAPI()
+    @ObservationIgnored var itemsAPI: any ShoppingItemsAPI = KeepFreshAPI()
     private let cache = ShoppingCache.shared
     private var refreshGeneration = 0
     private var tempIdCounter: Int = -1
@@ -384,7 +385,7 @@ public final class Shopping {
     }
 
     public func fetchItems() async {
-        await fetchItems { try await self.api.getShoppingItems() }
+        await fetchItems { try await self.itemsAPI.getShoppingItems() }
     }
 
     func fetchItems(fetch: () async throws -> [ShoppingItem]) async {
@@ -413,7 +414,7 @@ public final class Shopping {
     @discardableResult
     public func addItem(request: AddShoppingItemRequest, categoryId: Int?) async -> Int? {
         do {
-            let newItems = try await api.addShoppingItem(request)
+            let newItems = try await itemsAPI.addShoppingItem(request)
 
             items.append(contentsOf: newItems)
 
@@ -466,7 +467,7 @@ public final class Shopping {
 
         Task {
             do {
-                let newItems = try await api.addShoppingItem(AddShoppingItemRequest(
+                let newItems = try await itemsAPI.addShoppingItem(AddShoppingItemRequest(
                     title: "",
                     source: .user,
                     storageLocation: nil,
@@ -530,7 +531,7 @@ public final class Shopping {
     public func updateItem(id: Int, request: UpdateShoppingItemRequest) {
         Task {
             do {
-                try await api.updateShoppingItem(for: id, request)
+                try await itemsAPI.updateShoppingItem(for: id, request)
             } catch {
                 print("Updating shopping item failed with error: \(error)")
 
@@ -556,7 +557,7 @@ public final class Shopping {
 
         Task {
             do {
-                try await api.updateShoppingItem(
+                try await itemsAPI.updateShoppingItem(
                     for: items[index].id,
                     UpdateShoppingItemRequest(title: title))
             } catch {
@@ -586,7 +587,7 @@ public final class Shopping {
 
         Task {
             do {
-                try await api.deleteGroceryItem(for: idToRemove)
+                try await itemsAPI.deleteGroceryItem(for: idToRemove)
             } catch {
                 print("Updating shopping item failed with error: \(error)")
 
@@ -643,7 +644,7 @@ public final class Shopping {
     public func deleteItem(id: Int) {
         Task {
             do {
-                try await api.deleteGroceryItem(for: id)
+                try await itemsAPI.deleteGroceryItem(for: id)
 
                 if let index = findItem(id: id) {
                     items.remove(at: index)
