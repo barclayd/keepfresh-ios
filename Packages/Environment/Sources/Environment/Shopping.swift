@@ -404,6 +404,8 @@ public final class Shopping {
             let localItems = items
             items = mergeItems(local: localItems, server: serverItems, startingIds: startingIds)
             state = .loaded
+            let knownIds = startingIds.union(localItems.map(\.id))
+            sendUnsentItems(unseen: serverItems.filter { !knownIds.contains($0.id) })
         } catch {
             guard generation == refreshGeneration else { return }
             if items.isEmpty {
@@ -469,7 +471,7 @@ public final class Shopping {
         sendNewItem(id: tempId)
     }
 
-    /// Adds an item that only has a temporary id to the server.
+    /// Adds an item that only has a temporary id to the server. If it fails, the next fetch or edit tries again.
     private func sendNewItem(id tempId: Int) {
         guard addingItemIds.insert(tempId).inserted else { return }
 
@@ -526,6 +528,23 @@ public final class Shopping {
         }
     }
 
+    /// Sends again the additions that failed. `unseen` is what's new on the server: if it has one of them
+    /// after all, only the reply was lost, so that row is used rather than adding another.
+    private func sendUnsentItems(unseen: [ShoppingItem]) {
+        var unseen = unseen
+
+        for item in items where item.id <= 0 && !addingItemIds.contains(item.id) {
+            // Nothing worth sending until it has a name.
+            guard let title = item.title, !title.isEmpty else { continue }
+
+            if let match = unseen.firstIndex(where: { $0.product == nil && $0.title == title }) {
+                finishAdding(id: item.id, as: unseen.remove(at: match))
+            } else {
+                sendNewItem(id: item.id)
+            }
+        }
+    }
+
     public func addItem(barcode: String) {
         Task {
             do {
@@ -562,6 +581,9 @@ public final class Shopping {
     public func updateItem(id: Int, request: UpdateShoppingItemRequest) {
         guard id > 0 else {
             // The server doesn't have it yet. If it's being added, `finishAdding` sends the change.
+            if findItem(id: id) != nil, !addingItemIds.contains(id) {
+                Task { await fetchItems() }
+            }
             return
         }
 
