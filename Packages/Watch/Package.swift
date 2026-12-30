@@ -17,7 +17,7 @@ let package = Package(
     ],
     targets: [
         // Talks between the iPhone and the watch. The only target the iPhone app links.
-        .target(name: "WatchSync"),
+        .target(name: "WatchSync", dependencies: ["Models"]),
         // The watch's copy of the kitchen, shared by the app and its widgets.
         .target(
             name: "WatchKitchen",
@@ -27,7 +27,7 @@ let package = Package(
             dependencies: ["DesignSystem", "Extensions", "Models", "WatchKitchen"],
             resources: [.process("Resources")],
             swiftSettings: [.defaultIsolation(MainActor.self)]),
-        .testTarget(name: "WatchSyncTests", dependencies: ["WatchSync"]),
+        .testTarget(name: "WatchSyncTests", dependencies: ["Models", "WatchSync"]),
         .testTarget(
             name: "WatchKitchenTests",
             dependencies: ["Extensions", "Models", "Network", "WatchKitchen", "WatchSync"]),

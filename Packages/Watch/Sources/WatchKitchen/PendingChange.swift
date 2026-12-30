@@ -27,10 +27,52 @@ public struct PendingChange: Codable, Sendable, Identifiable {
     private(set) var failures = 0
     private(set) var failingSince: Date?
 
-    init(_ action: Action, cause: UUID? = nil) {
+    /// When this was made, so a newer change from another device can win. Older versions didn't save it.
+    var madeAt: Date?
+
+    init(_ action: Action, cause: UUID? = nil, madeAt: Date = Date()) {
         id = UUID()
         self.action = action
         self.cause = cause
+        self.madeAt = madeAt
+    }
+
+    /// Something the server already has.
+    enum Target: Equatable {
+        case food(InventoryItem.ID)
+        case listItem(ShoppingItem.ID)
+    }
+
+    /// What this changes, if other devices can change it too.
+    var target: Target? {
+        switch action {
+        case let .updateInventory(id, _) where id > 0: .food(id)
+        case let .removeShopping(id) where id > 0, let .completeShopping(id) where id > 0: .listItem(id)
+        default: nil
+        }
+    }
+
+    /// Whether the first attempt failed, perhaps after it reached the server.
+    var isRetry: Bool {
+        listBefore != nil
+    }
+
+    /// Whether other devices have had time to change the same thing.
+    func hasWaited(now: Date = Date()) -> Bool {
+        isRetry || madeAt.map { now.timeIntervalSince($0) > 10 } ?? false
+    }
+
+    /// Whether the server's copy already looks the way this change would leave it.
+    func matches(_ item: InventoryItem) -> Bool {
+        guard case let .updateInventory(_, request) = action else { return false }
+        return (request.status.map { $0 == item.status } ?? true)
+            && (request.storageLocation.map { $0 == item.storageLocation } ?? true)
+            && (request.expiryDate.map { Calendar.current.isDate($0, inSameDayAs: item.expiryDate) } ?? true)
+    }
+
+    /// Whether something was changed elsewhere after this was made. Allows for clocks that don't quite agree.
+    func isOlder(than date: Date) -> Bool {
+        madeAt.map { date.timeIntervalSince($0) > 2 } ?? false
     }
 
     var isFinishedShop: Bool {

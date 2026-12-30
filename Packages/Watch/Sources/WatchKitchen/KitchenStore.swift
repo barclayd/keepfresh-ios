@@ -36,6 +36,10 @@ public final class KitchenStore {
     /// Ends with what stopped it, or nil if everything was sent.
     private var sending: Task<Status?, Never>?
     private var isRefreshing = false
+    private var isSyncing = false
+    private var wantsHistory = false
+    /// When the newest update from the iPhone was sent, as they can arrive out of order.
+    private var lastUpdate: Date?
     private var hasLoadedOlderHistory = false
     /// Set when what's on screen may not match the server, because it said no to something.
     private var needsRefresh = false
@@ -133,24 +137,61 @@ public final class KitchenStore {
     // MARK: Syncing
 
     public func refresh() async {
-        guard !isRefreshing else { return }
+        wantsHistory = true
+        await fetch()
+    }
+
+    /// Like `refresh`, but only for what changes often, so it can run every few seconds.
+    public func catchUp() async {
+        await fetch()
+    }
+
+    /// Shows what's changed on the iPhone at once, then checks with the server.
+    public func receive(_ update: ListUpdate) {
+        collectTicks()
+        if hasLoaded, update.sentAt > lastUpdate ?? .distantPast {
+            lastUpdate = update.sentAt
+            if kitchen.show(update) {
+                revision += 1
+                save()
+            }
+        }
+        Task { await catchUp() }
+    }
+
+    private func fetch() async {
+        // Whoever is already refreshing goes round again, as what they've fetched may be too old.
+        guard !isRefreshing else {
+            needsRefresh = true
+            return
+        }
         isRefreshing = true
         defer { isRefreshing = false }
 
         collectTicks()
         guard hasLoaded else { return }
+
         repeat {
             guard await sync() else { return }
-            await loadRecent()
-            await learnShelfLives()
+            if wantsHistory {
+                wantsHistory = false
+                await loadRecent()
+                await learnShelfLives()
+            }
         } while needsRefresh
     }
 
-    /// Sends what's waiting, then fetches the kitchen. False if it couldn't be fetched.
+    /// Sends what's waiting, then fetches the kitchen. False if none of it could be fetched.
     private func sync() async -> Bool {
-        status = .refreshing
+        isSyncing = true
+        defer { isSyncing = false }
+
+        // Checking every few seconds shouldn't show, nor should trying again hide what's wrong.
+        if wantsHistory, status == .ready { status = .refreshing }
+
         let problem = await send()
         let stuck = problem == nil ? nil : kitchen.outbox.first?.id
+
         // If the server only failed on one change, everything else can still be brought up to date.
         guard problem == nil || problem == .failed else {
             status = problem ?? .failed
@@ -159,18 +200,27 @@ public final class KitchenStore {
 
         do {
             var startingRevision: Int
-            var fetched: (inventory: [InventoryItem], shopping: [ShoppingItem])
+            var startedAt: Date
+            var fetched: Fetched
             repeat {
                 // Anything changed while we were waiting makes the answer out of date.
                 startingRevision = revision
+                startedAt = Date()
                 needsRefresh = false
-                fetched = try await authorised { [api] in
-                    async let inventory = api.getInventoryItems()
-                    async let shopping = api.getShoppingItems()
-                    return try await (inventory, shopping)
-                }
+                fetched = try await authorised { [api] in try await Fetched(from: api) }
             } while startingRevision != revision
-            kitchen.merge(inventory: fetched.inventory, shopping: fetched.shopping)
+
+            // One of them failing shouldn't leave the other out of date.
+            guard fetched.inventory != nil || fetched.shopping != nil else {
+                status = fetched.problem ?? .failed
+                return false
+            }
+            kitchen.merge(inventory: fetched.inventory, shopping: fetched.shopping, now: startedAt)
+            if let problem = fetched.problem {
+                save()
+                status = problem
+                return true
+            }
         } catch {
             status = Failure(error).status
             return false
@@ -197,7 +247,7 @@ public final class KitchenStore {
         Task {
             let problem = await send()
             // A refresh that's under way decides the status when it finishes.
-            if status != .refreshing { status = problem ?? .ready }
+            if !isSyncing { status = problem ?? .ready }
         }
     }
 
@@ -226,11 +276,12 @@ public final class KitchenStore {
     }
 
     private func sendAll() async -> Status? {
-        var problem: Status?
+        var problem = await settle()
         var hasSent = false
 
         while problem == nil, var change = kitchen.outbox.first {
-            let isRetry = change.listBefore != nil
+            let isRetry = change.isRetry
+            let hasWaited = change.hasWaited()
             if !isRetry {
                 change.listBefore = Set(kitchen.shopping.map(\.id))
                 change.inventoryBefore = Set(kitchen.inventory.map(\.id))
@@ -239,8 +290,9 @@ public final class KitchenStore {
             }
 
             do {
-                try await authorised { [change] in try await self.send(change, isRetry: isRetry) }
+                try await authorised { [change] in try await self.send(change, isRetry: isRetry, hasWaited: hasWaited) }
                 kitchen.outbox.removeAll { $0.id == change.id }
+                if let target = change.target { kitchen.renew(target) }
                 hasSent = true
             } catch {
                 switch Failure(error) {
@@ -271,7 +323,31 @@ public final class KitchenStore {
         return problem
     }
 
-    private func send(_ change: PendingChange, isRetry: Bool) async throws {
+    /// Drops what's been overtaken while it waited. Ends with what stopped it, if that would stop sending too.
+    private func settle() async -> Status? {
+        let startedAt = Date()
+        let targets = kitchen.outbox.filter { $0.hasWaited(now: startedAt) }.compactMap(\.target)
+        guard !targets.isEmpty else { return nil }
+
+        let hasFood = targets.contains { if case .food = $0 { true } else { false } }
+        let hasListItem = targets.contains { if case .listItem = $0 { true } else { false } }
+        do {
+            let inventory = hasFood ? try await authorised { [api] in try await api.getInventoryItems() } : nil
+            let shopping = hasListItem ? try await authorised { [api] in try await api.getShoppingItems() } : nil
+            if kitchen.settle(inventory: inventory, shopping: shopping, now: startedAt) {
+                needsRefresh = true
+                revision += 1
+                save()
+            }
+            return nil
+        } catch {
+            // The server may still take the changes even though it couldn't be asked.
+            let status = Failure(error).status
+            return status == .failed ? nil : status
+        }
+    }
+
+    private func send(_ change: PendingChange, isRetry: Bool, hasWaited: Bool) async throws {
         let listBefore = change.listBefore ?? []
 
         switch change.action {
@@ -291,7 +367,7 @@ public final class KitchenStore {
             kitchen.confirmAddedToKitchen(temporaryID, as: id, prediction: prediction)
 
         case let .addShopping(temporaryID, request):
-            let earlier = isRetry ? try await alreadyAdded(request, since: listBefore) : nil
+            let earlier = isRetry || hasWaited ? try await alreadyAdded(request, since: listBefore) : nil
             let item = if let earlier { earlier } else { try await add(request, to: listBefore) }
             kitchen.confirmAdded(temporaryID, as: item)
 
@@ -312,7 +388,7 @@ public final class KitchenStore {
 
         case let .finishShop(request):
             var items = request.shoppingItems.filter { $0.shoppingItemId > 0 }
-            if isRetry {
+            if isRetry || hasWaited {
                 // Whatever has left the list was bought the first time round.
                 let onList = try await Set(onServer(api.getShoppingItems).map(\.id))
                 items.removeAll { !onList.contains($0.shoppingItemId) }
@@ -468,5 +544,43 @@ private enum Failure {
 
     var status: KitchenStore.Status {
         if case let .later(status) = self { status } else { .failed }
+    }
+}
+
+/// Both lists, fetched together, so one of them failing doesn't lose the other.
+private struct Fetched {
+    let inventory: [InventoryItem]?
+    let shopping: [ShoppingItem]?
+    let problem: KitchenStore.Status?
+
+    init(from api: any KitchenAPI) async throws {
+        async let inventoryResult = Self.result { try await api.getInventoryItems() }
+        async let shoppingResult = Self.result { try await api.getShoppingItems() }
+        let (inventory, shopping) = await (inventoryResult, shoppingResult)
+
+        let errors = [inventory.failure, shopping.failure].compactMap(\.self)
+        // Thrown so that both are asked for again with a new access token.
+        if let error = errors.first(where: { if case APIError.httpError(401, _) = $0 { true } else { false } }) {
+            throw error
+        }
+        self.inventory = try? inventory.get()
+        self.shopping = try? shopping.get()
+        problem = errors.first.map { Failure($0).status }
+    }
+
+    private static func result<Value: Sendable>(
+        _ work: @Sendable () async throws -> Value) async -> Result<Value, any Error>
+    {
+        do {
+            return try await .success(work())
+        } catch {
+            return .failure(error)
+        }
+    }
+}
+
+private extension Result {
+    var failure: Failure? {
+        if case let .failure(error) = self { error } else { nil }
     }
 }
