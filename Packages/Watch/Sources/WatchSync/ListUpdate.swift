@@ -8,7 +8,7 @@ public struct ListUpdate: Codable, Equatable, Sendable {
     /// Taken off the list. An item that's only missing may not have reached the iPhone yet.
     public let removed: [ShoppingItem.ID]
 
-    private static let key = "listUpdate"
+    static let key = "listUpdate"
 
     public init(sentAt: Date = Date(), items: [ShoppingItem], removed: [ShoppingItem.ID] = []) {
         self.sentAt = sentAt

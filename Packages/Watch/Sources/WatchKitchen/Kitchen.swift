@@ -613,11 +613,6 @@ public extension ShoppingItem {
 }
 
 extension ShoppingItem {
-    /// An item is added before it's named on the iPhone, so there's nothing to show yet.
-    var hasName: Bool {
-        product != nil || !(title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     /// The server's copy of an item, in the watch's basket if it was there already.
     /// A basket belongs to the device it was filled on.
     func inBasket(of local: ShoppingItem?) -> ShoppingItem {
