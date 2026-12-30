@@ -296,7 +296,14 @@ public final class Shopping {
                     result.append(localItem)
                 } else {
                     let useServer = serverItem.updatedAt > localItem.updatedAt
-                    result.append(useServer ? serverItem : localItem)
+                    if useServer, localItem.looksTheSame(as: serverItem) {
+                        // The list draws rows by `uuid`, so a new one mid-typing would drop the keyboard.
+                        var item = localItem
+                        item.updatedAt = serverItem.updatedAt
+                        result.append(item)
+                    } else {
+                        result.append(useServer ? serverItem : localItem)
+                    }
                 }
                 serverById.removeValue(forKey: localItem.id)
             } else if !startingIds.contains(localItem.id) {
@@ -747,5 +754,15 @@ public final class Shopping {
         // The list may have changed while awaiting the server. Remove by identity only after success.
         items.removeAll { $0.id == shoppingItemId }
         return inventoryItem
+    }
+}
+
+private extension ShoppingItem {
+    /// Only for an item without a product, as a product can change in more ways than its name.
+    func looksTheSame(as other: ShoppingItem) -> Bool {
+        product == nil && other.product == nil
+            && (title ?? "") == (other.title ?? "")
+            && storageLocation == other.storageLocation
+            && status == other.status
     }
 }

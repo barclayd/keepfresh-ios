@@ -274,4 +274,34 @@ struct ShoppingUnsentItemTests {
         shopping.updateItemByUUID(uuid: uuid, title: "Oat milk")
         #expect(try #require(shopping.items.first?.updatedAt) > before)
     }
+    @Test func fetchThatChangesNothingKeepsTheRowBeingTyped() async throws {
+        let before = Date().addingTimeInterval(-60)
+        let now = Date()
+        shopping.items = [savedItem(title: "Milk", updatedAt: before)]
+        let uuid = try #require(shopping.items.first?.uuid)
+        server.rows = [savedItem(title: "Milk", updatedAt: now)]
+
+        await shopping.fetchItems()
+
+        #expect(shopping.items.map(\.uuid) == [uuid])
+        #expect(shopping.items.first?.updatedAt == now)
+    }
+
+    @Test func newerNameFromTheServerReplacesTheRow() async throws {
+        shopping.items = [savedItem(title: "Milk", updatedAt: Date().addingTimeInterval(-60))]
+        let uuid = try #require(shopping.items.first?.uuid)
+        server.rows = [savedItem(title: "Oat milk", updatedAt: Date())]
+
+        await shopping.fetchItems()
+
+        #expect(shopping.items.map(\.title) == ["Oat milk"])
+        // A row only reads its name when it's first drawn, so it needs a new `uuid` to show this one.
+        #expect(shopping.items.first?.uuid != uuid)
+    }
+
+    private func savedItem(title: String, updatedAt: Date) -> ShoppingItem {
+        ShoppingItem(
+            id: 100, title: title, createdAt: updatedAt, updatedAt: updatedAt,
+            source: .user, status: .created, storageLocation: nil, product: nil)
+    }
 }
